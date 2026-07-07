@@ -1,0 +1,35 @@
+# --- Python (edge) ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+
+# --- Databases / Digital Twin runtime data ---
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# --- .NET (server, future) ---
+bin/
+obj/
+*.user
+.vs/
+
+# --- IDE / editors ---
+.idea/
+.vscode/
+*.swp
+
+# --- OS ---
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- Local tooling (personal, per-machine) ---
+.claude/settings.local.json

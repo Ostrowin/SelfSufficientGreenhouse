@@ -1,0 +1,27 @@
+{
+  "cultivation": {
+    "id": "cult-001",
+    "crop": "tomato"
+  },
+  "simulation": {
+    "tick_seconds": 300,
+    "run_days": 7,
+    "start_moisture": 55.0,
+    "start_time": "2026-07-01T06:00:00"
+  },
+  "soil": {
+    "decay_per_hour": 1.0,
+    "fill_per_hour": 20.0
+  },
+  "rule": {
+    "start_threshold": 40.0,
+    "stop_threshold": 55.0
+  },
+  "safety": {
+    "max_daily_volume_l": 20.0,
+    "max_continuous_minutes": 90,
+    "no_rise_grace_minutes": 15,
+    "no_rise_min_delta": 1.0,
+    "valve_flow_lpm": 0.1
+  }
+}

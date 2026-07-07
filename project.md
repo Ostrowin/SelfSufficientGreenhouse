@@ -1,0 +1,222 @@
+# SSGreenhouse
+
+Version: 0.2
+
+---
+
+# AI Contributor Guidelines
+
+This document is the single source of truth for the project.
+
+Every AI contributor should follow these principles:
+
+* Challenge assumptions instead of blindly implementing them.
+* Prefer simpler solutions when they achieve the same outcome.
+* Optimize for user value, not technical elegance.
+* Do not introduce unnecessary complexity.
+* Keep the project modular and easy to evolve.
+* When requirements are unclear, ask questions before implementing.
+* Propose alternative solutions when appropriate.
+* Every major architectural decision should have a clear justification.
+* Every feature should support the project's mission.
+* Long-term maintainability is important, but avoid solving problems that do not yet exist.
+
+---
+
+# Purpose
+
+SSGreenhouse is an autonomous greenhouse management platform.
+
+Its goal is to maximize healthy food production while minimizing human effort.
+
+The long-term vision is that the user only needs to:
+
+* Plant
+* Harvest
+* Refill consumables
+* Review reports
+* Make high-level decisions
+
+Everything else should be automated whenever possible.
+
+---
+
+# Mission
+
+Create the world's best autonomous cultivation platform.
+
+The project is not about controlling hardware.
+
+The project is about taking responsibility for cultivation.
+
+---
+
+# Core Philosophy
+
+* The system is responsible for the crop.
+* The user should not need agricultural knowledge to achieve excellent results.
+* Automation is more valuable than remote control.
+* Every feature should reduce the user's workload.
+* The system should explain important decisions whenever possible.
+* Knowledge is more valuable than hardware.
+* Simplicity is preferred over complexity.
+* Build only what provides measurable value.
+
+---
+
+# Success Criteria
+
+A successful greenhouse should:
+
+* Produce healthy crops.
+* Require minimal manual work.
+* Continuously optimize cultivation.
+* Learn from previous cultivations.
+* Help inexperienced users achieve expert-level results.
+
+---
+
+# Core Concepts
+
+## Crop Profile
+
+A Crop Profile is the primary entity of the platform.
+
+A single plant species may have multiple Crop Profiles depending on the cultivation strategy.
+
+Examples:
+
+* Maximum Yield
+* Organic
+* Minimum Water Usage
+* Maximum Flavor
+* Fast Growth
+
+Each Crop Profile may define:
+
+* Environmental targets
+* Irrigation strategy
+* Nutrition strategy
+* Lighting strategy
+* Growth stages
+* Optimization goals
+* AI recommendations
+
+---
+
+## Digital Twin
+
+Every cultivation owns its own Digital Twin.
+
+The Digital Twin stores the complete cultivation history, including:
+
+* Sensor history
+* Images
+* Environmental changes
+* AI observations
+* User interventions
+* Harvest results
+* Predictions
+
+Its purpose is continuous optimization and learning.
+
+---
+
+# Optimization Goals
+
+A Crop Profile may optimize one or more objectives:
+
+* Maximum yield
+* Maximum flavor
+* Organic cultivation
+* Minimum water usage
+* Minimum energy consumption
+* Maximum profitability
+* Minimum user intervention
+
+---
+
+# Product Scope
+
+The platform should eventually support:
+
+* Greenhouses
+* Hydroponics
+* Aquaponics
+* Vertical farming
+
+Additional cultivation methods may be introduced over time.
+
+---
+
+# Artificial Intelligence
+
+AI assists the user by:
+
+* Monitoring cultivation
+* Analyzing sensor data
+* Analyzing images
+* Detecting anomalies
+* Predicting future issues
+* Explaining recommendations
+* Improving Crop Profiles over time
+
+AI should always remain explainable whenever possible.
+
+---
+
+# Golden Rule
+
+Before introducing any new feature, always ask:
+
+> Does this reduce the amount of work required from the user?
+
+If the answer is no, reconsider the feature.
+
+---
+
+# Current Decisions
+
+## DEC-001
+
+The system is responsible for cultivation.
+
+Status: Accepted
+
+---
+
+## DEC-002
+
+Crop Profile is the primary entity of the platform.
+
+Status: Accepted
+
+---
+
+## DEC-003
+
+Every cultivation owns its own Digital Twin.
+
+Status: Accepted
+
+---
+
+## DEC-004
+
+Split responsibility between an autonomous edge and a central server.
+
+- The **edge** (Raspberry Pi, Python) owns the closed control loop and the
+  Safety Guardian. It reads sensors, actuates, and enforces hard interlocks. It
+  must keep operating safely even when the network or server is unavailable.
+- The **server** (.NET + SQL) is the memory and brain: it stores the Digital
+  Twin, serves history/reports, and later hosts intelligence and the mobile
+  backend. It never holds the greenhouse's reflexes.
+- Transport: telemetry flows edge → server over MQTT (tolerant of intermittent
+  connectivity); request/response (queries, commands, mobile) over REST.
+
+Rationale: an unattended physical system must fail safe. If decisions lived on
+the server, a network blip would stop the greenhouse from acting. This maps to
+the Device Gateway / edge vs. Digital Twin + Intelligence boundary in
+`architecture.md`.
+
+Status: Accepted

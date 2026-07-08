@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-"""Slice 0 entrypoint — run the simulated irrigation loop end to end.
+"""Slice 0/1 entrypoint — run the simulated irrigation loop end to end.
 
-    python run.py                       # normal 7-day run
+    python run.py                          # offline 7-day run (local Twin only)
     python run.py --scenario stuck-valve   # inject a stuck valve on day 3
+    python run.py --publish                # also ship events to the .NET server
     python run.py --db my.db --config config.json
 
-Writes every reading/decision/command/safety event to a SQLite Digital Twin,
-then prints a summary. Swap the Sim* devices for real GPIO devices later and the
-rest of this file is unchanged.
+Writes every reading/decision/command/safety event to a SQLite Digital Twin.
+With --publish it also ships them to the server via the outbox publisher —
+resilient to the server being down (events buffer locally and retry). Swap the
+Sim* devices for real GPIO devices later and the rest of this file is unchanged.
 """
 
 from __future__ import annotations
@@ -23,6 +25,8 @@ from greenhouse.control.safety import SafetyGuardian
 from greenhouse.devices.actuator import SimValve
 from greenhouse.devices.sensor import SimMoistureSensor
 from greenhouse.sim.soil_model import SoilModel
+from greenhouse.sync.publisher import PublishReport, TwinPublisher
+from greenhouse.sync.transport import RestTransport
 from greenhouse.twin import events
 from greenhouse.twin.event_log import EventLog
 
@@ -33,15 +37,21 @@ def load_config(path: str) -> dict:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="SSGreenhouse edge — Slice 0")
+    parser = argparse.ArgumentParser(description="SSGreenhouse edge — Slice 0/1")
     parser.add_argument("--config", default="config.json")
     parser.add_argument("--db", default="twin.db")
     parser.add_argument("--scenario", choices=["normal", "stuck-valve"], default="normal")
+    parser.add_argument("--publish", action="store_true",
+                        help="ship Twin events to the .NET server (outbox publisher)")
+    parser.add_argument("--server-url", default=None,
+                        help="override the server ingest URL from config")
+    parser.add_argument("--cultivation-id", default=None,
+                        help="override the cultivation id from config")
     args = parser.parse_args()
 
     cfg = load_config(args.config)
     sim = cfg["simulation"]
-    cid = cfg["cultivation"]["id"]
+    cid = args.cultivation_id or cfg["cultivation"]["id"]
 
     # Fresh Twin each run so the demo is reproducible.
     if os.path.exists(args.db):
@@ -69,22 +79,40 @@ def main() -> None:
         start_time=start_time,
     )
 
+    # Optional: outbox publisher to the server. Best-effort — failures buffer
+    # locally and retry; they never interrupt the control loop.
+    publisher = None
+    if args.publish:
+        srv = cfg.get("server", {})
+        url = args.server_url or srv.get("url", "http://localhost:5080/api/telemetry/events")
+        publisher = TwinPublisher(log, RestTransport(url), batch_size=srv.get("batch_size", 200))
+        publish_every = srv.get("publish_every_ticks", 12)
+        print(f"  publishing to {url} (every {publish_every} ticks)")
+
     total_ticks = int(sim["run_days"] * 24 * 3600 / sim["tick_seconds"])
     fault_time = start_time + timedelta(days=3) if args.scenario == "stuck-valve" else None
     fault_injected = False
 
-    for _ in range(total_ticks):
+    published_total = 0
+    for i in range(total_ticks):
         if fault_time is not None and not fault_injected and loop.sim_time >= fault_time:
             valve.stuck = True
             fault_injected = True
             print(f"[{loop.sim_time.isoformat()}]  >>> FAULT INJECTED: water valve stuck (no flow)")
         loop.tick()
+        if publisher is not None and (i + 1) % publish_every == 0:
+            published_total += publisher.drain().sent  # best-effort; buffers on failure
 
-    _print_summary(log, soil, guardian, args)
+    last_publish = None
+    if publisher is not None:
+        final = publisher.drain()
+        published_total += final.sent
+        last_publish = PublishReport(published_total, final.ok, final.buffered, final.error)
+    _print_summary(log, soil, guardian, args, last_publish)
     log.close()
 
 
-def _print_summary(log: EventLog, soil: SoilModel, guardian: SafetyGuardian, args) -> None:
+def _print_summary(log: EventLog, soil: SoilModel, guardian: SafetyGuardian, args, publish=None) -> None:
     counts = log.count_by_type()
     commands = log.of_type("command")
     waterings = sum(1 for _, p in commands if p["command"] == "open")
@@ -102,6 +130,9 @@ def _print_summary(log: EventLog, soil: SoilModel, guardian: SafetyGuardian, arg
     print(f"  Final soil moisture  : {soil.moisture:.1f}%")
     print(f"  Water used today     : {guardian.volume_today_l:.2f} L")
     print(f"  Latched fault        : {guardian.fault_reason or 'none'}")
+    if publish is not None:
+        status = "ok" if publish.ok else f"FAILED ({publish.error})"
+        print(f"  Published to server  : {publish.sent} sent, {publish.buffered} buffered [{status}]")
     if safety:
         print("\n  --- safety events ---")
         for ts, p in safety:

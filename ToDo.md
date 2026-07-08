@@ -144,9 +144,11 @@ Komponenty w nagłówkach `###` odpowiadają podsystemom z `architecture.md`.
 - [ ] (Opcjonalnie) czujnik CO₂ i natężenia światła
 - [ ] Wykrywanie dryfu/awarii czujnika: sanity-check zakresu, wiek próbki, flaga jakości
 
-### Climate Control System — druga pętla (wentylacja/grzanie)
+### Climate Control System — druga pętla (chłodzenie ≥ grzanie)
 - [ ] `Climate` domain controller: utrzymanie temperatury/wilgotności względem progów
 - [ ] Sterowanie wentylatorem/wietrznikiem (przekaźnik GPIO)
+- [ ] **Automatyczne cieniowanie** (rolety / siatki cieniujące): aktuator + reguła progowa (temp/nasłonecznienie)
+- [ ] **Wymuszona wentylacja jako aktywne chłodzenie** (nie tylko wietrzenie) — na równi z grzaniem, obrona przed falą upałów
 - [ ] Histereza, by uniknąć oscylacji (jak w regule nawadniania)
 
 ### Control Orchestration / Arbiter — koordynator (NOWY, pojawia się przy 2. pętli)
@@ -186,6 +188,7 @@ Komponenty w nagłówkach `###` odpowiadają podsystemom z `architecture.md`.
 - [ ] Pełna historia per uprawa: zdjęcia, zdarzenia, wyniki zbiorów
 - [ ] Rejestrowanie wyników/jakości zbiorów (prawda źródłowa do uczenia)
 - [ ] Rekomendacje ulepszeń profilu (doradcze), korelacja działania → wynik
+- [ ] **Predykcyjne chłodzenie ewaporacyjne (Faza 4/5):** przewiduj fale upałów z Bliźniaka + prognozy pogody i podlewaj wyprzedzająco, zanim słońce spali liście (Faza 4 = rekomendacja, Faza 5 = działanie autonomiczne + cieniowanie/wentylacja)
 - [ ] (szczegóły do rozpisania)
 
 ### Faza 5 — Pół-autonomiczne decyzje

@@ -165,6 +165,15 @@ AI should always remain explainable whenever possible.
 
 ---
 
+# Climate Resilience (heat waves)
+
+Heat waves are intensifying. Cooling the greenhouse is as important as heating it — sometimes more.
+
+- **Active cooling is first-class.** Automatic shading (blinds / shade nets) and forced ventilation rank alongside heaters, not below them.
+- **Predictive pre-cooling.** From Phase 4/5, irrigation should anticipate heat waves from the Digital Twin plus weather forecast and water preemptively (evaporative cooling) before the sun scorches leaves — not just react after the temperature spikes.
+
+---
+
 # Golden Rule
 
 Before introducing any new feature, always ask:

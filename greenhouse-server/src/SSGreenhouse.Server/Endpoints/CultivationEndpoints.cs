@@ -18,6 +18,15 @@ public static class CultivationEndpoints
         // Recent history, newest first. Optional ?type= filter, ?limit= (1..1000).
         group.MapGet("/{id}/events", async (string id, string? type, int? limit, TwinDbContext db) =>
         {
+            var errors = new Dictionary<string, string[]>();
+            ValidationHelpers.AddRequired(errors, "id", id);
+            ValidationHelpers.AddLength(errors, "id", id, maxLength: 128);
+            ValidationHelpers.AddLength(errors, nameof(type), type, maxLength: 64);
+            if (limit is <= 0 or > 1000)
+                errors[nameof(limit)] = ["limit must be between 1 and 1000"];
+            if (errors.Count > 0)
+                return ApiResults.Validation(errors);
+
             var query = db.Events.Where(e => e.CultivationId == id);
             if (!string.IsNullOrWhiteSpace(type))
                 query = query.Where(e => e.Type == type);
@@ -38,11 +47,17 @@ public static class CultivationEndpoints
         // Cheap at-a-glance state for one cultivation.
         group.MapGet("/{id}/summary", async (string id, TwinDbContext db) =>
         {
+            var errors = new Dictionary<string, string[]>();
+            ValidationHelpers.AddRequired(errors, "id", id);
+            ValidationHelpers.AddLength(errors, "id", id, maxLength: 128);
+            if (errors.Count > 0)
+                return ApiResults.Validation(errors);
+
             var events = db.Events.Where(e => e.CultivationId == id);
 
             var total = await events.CountAsync();
             if (total == 0)
-                return Results.NotFound($"no events for cultivation '{id}'");
+                return ApiResults.NotFound("CULTIVATION_NOT_FOUND", $"No events for cultivation '{id}'");
 
             var counts = await events
                 .GroupBy(e => e.Type)

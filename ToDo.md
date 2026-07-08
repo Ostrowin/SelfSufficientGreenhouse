@@ -1,0 +1,196 @@
+# ToDo — SSGreenhouse
+
+> Developerska checklista wykonawcza. Kolejność: **Faza 0 → 2** rozpisane szczegółowo,
+> dalsze fazy jako placeholdery. Odznaczaj `[x]` po ukończeniu **i** przejściu QA.
+> Źródła prawdy: [`project.md`](project.md), [`roadmap.md`](roadmap.md), [`architecture.md`](architecture.md).
+
+---
+
+## 🌱 Główne Zasady (czytaj przed każdą zmianą)
+
+**Złota Zasada.** Przed każdym zadaniem zapytaj: *czy to zmniejsza pracę wymaganą od użytkownika?*
+Jeśli nie — przemyśl ponownie. Automatyzacja > zdalne sterowanie. Użytkownik ma tylko: sadzić,
+zbierać, uzupełniać, przeglądać raporty.
+
+**Edge vs Server — DEC-004 (nie łam tej granicy).**
+
+```
+  Raspberry Pi 4 (Python) — KRAWĘDŹ          |   Serwer .NET 10 + SQL — PAMIĘĆ/MÓZG
+  --------------------------------------------|--------------------------------------
+  • czyta czujniki, steruje aktuatorami       |   • przechowuje Cyfrowego Bliźniaka
+  • pętla sterowania + STRAŻNIK BEZPIECZEŃSTWA |   • historia, raporty, API
+  • DZIAŁA DALEJ gdy sieć/serwer padną  <──────┼── telemetria MQTT (w górę)
+  • ostateczna władza nad bezpieczeństwem      |   • komendy/config (REST, w dół, best-effort)
+```
+
+- Pętla i bezpieczeństwo **zawsze** na Pi. Serwer nigdy nie trzyma odruchów.
+- Krawędź musi zawodzić bezpiecznie: przy utracie łączności działa lokalnie, nie zalewa/zasusza.
+- Każdy nowy komponent → logi/metryki + próg bezpieczeństwa + jego test.
+
+**Legenda:** `[x]` zrobione i zweryfikowane · `[~]` w toku · `[ ]` do zrobienia.
+Komponenty w nagłówkach `###` odpowiadają podsystemom z `architecture.md`.
+
+---
+
+## Faza 0 — Fundament
+
+> Cel: szkielet danych + łączność. Nic agronomicznego jeszcze nieautomatyzowane.
+> Najdroższa decyzja tej fazy: **schemat Bliźniaka** (droga do zmiany później).
+
+### Cyfrowy Bliźniak — schemat danych (Data & History)
+- [x] Zdefiniuj typy zdarzeń append-only: `reading` / `decision` / `command` / `command_result` / `safety_event` / `cultivation_started`
+- [x] Każde zdarzenie: `ts`, `cultivation_id`, `type`, `payload` (JSON), (serwer) `received_at_utc`
+- [x] Krawędź: magazyn zdarzeń na SQLite (`twin/event_log.py`), tylko dopisywanie (bez UPDATE/DELETE)
+- [x] Serwer: encja `TwinEvent` + `TwinDbContext` (EF Core) z tym samym schematem
+- [ ] Spisz kontrakt schematu w jednym miejscu (np. `docs/twin-schema.md`), żeby krawędź i serwer się nie rozjechały
+
+### Device Gateway — szwy (krawędź, na razie symulacja)
+- [x] Interfejs `Sensor` (ABC) + `SimMoistureSensor`
+- [x] Interfejs `Actuator` (ABC) + `SimValve` (z wstrzykiwaniem usterki `stuck`)
+- [x] Symulator gleby (`sim/soil_model.py`) jako środowisko testowe
+- [x] Pętla tikowa `read → decide → safety → act → log`
+
+### Server DB / API (serwer .NET 10)
+- [x] Szkielet ASP.NET Core Minimal API (`net10.0`)
+- [x] `POST /api/telemetry/events` — ingest batcha zdarzeń z krawędzi
+- [x] `GET /api/cultivations/{id}/events` — historia (filtr `type`, `limit`)
+- [x] `GET /api/cultivations/{id}/summary` — stan uprawy na skróty
+- [x] `GET /health` + dokument OpenAPI
+- [x] Ustrukturyzowane logowanie (Serilog) + globalny handler wyjątków
+- [x] Walidacja wejścia (`ValidationHelpers`, ustandaryzowane błędy API)
+- [ ] Zamień `EnsureCreated()` na migracje EF Core (przed pierwszą bazą, którą chcesz zachować)
+
+### Repo / DevOps
+- [x] `git init`, gałąź `main`, push na GitHub
+- [x] Root `.gitignore` (Python, `bin/obj`, `*.db`, ustawienia lokalne)
+- [x] Rozwiązanie/udokumentowanie podatności NU1903 (pin SQLite; OpenApi opisany)
+- [ ] GitHub Actions: build + testy edge (`python -m unittest`) i serwera (`dotnet test`) na push/PR
+- [ ] `.gitattributes` (`* text=auto`) — normalizacja końców linii (CRLF/LF)
+
+### QA / Testy — Faza 0
+- [x] Testy jednostkowe Strażnika (blokady: brak wzrostu wilgotności, maks. czas, limit dzienny)
+- [x] Uruchomienie symulacji 7 dni (scenariusz `normal` i `stuck-valve`) + weryfikacja logu Bliźniaka
+- [x] Smoke test serwera (POST → summary → events przez `curl`)
+- [ ] Test integracyjny: krawędź eksportuje batch zdarzeń → serwer ingest → `summary` zgadza się z lokalnym logiem
+- [ ] Test kontraktu schematu: to samo zdarzenie parsuje się identycznie po stronie Python i .NET
+
+---
+
+## Faza 1 — Podstawowe sterowanie szklarnią
+
+> Cel: niezawodne, bezpieczne sterowanie na prawdziwym Pi + telemetria do serwera.
+> Krawędź przechodzi z symulacji na sprzęt, ale logika (interfejsy) bez zmian.
+
+### Device Gateway — prawdziwy sprzęt (Raspberry Pi 4)
+- [ ] Skonfiguruj Raspberry Pi OS Bookworm + włącz I2C (`raspi-config`)
+- [ ] Podłącz ADC ADS1115 (I2C) do pojemnościowego czujnika wilgotności gleby
+- [ ] Napisz `GpioMoistureSensor` (odczyt ADS1115) implementujący istniejący interfejs `Sensor`
+- [ ] Kalibracja czujnika: zmierz surowe wartości sucho/mokro, zapisz mapowanie w `config`
+- [ ] Napisz `GpioValve`/`GpioPump` (sterowanie przekaźnikiem/MOSFET GPIO) implementujący `Actuator`
+- [ ] Oznacz jakość odczytu (`ok`/`stale`/`fault`) na podstawie zakresu i wieku próbki
+- [ ] Warstwa konfiguracji: piny GPIO, kanały I2C, kalibracja w jednym pliku (`config.yaml`/`.json`)
+
+### Irrigation System — pętla nawadniania na sprzęcie
+- [ ] Uruchom istniejącą pętlę progową na prawdziwym czujniku i zaworze
+- [ ] Dodaj czujnik przepływu (np. YF-S201) do pomiaru realnie dostarczonej objętości
+- [ ] Dodaj czujnik/pływak poziomu wody w zbiorniku
+- [ ] Wyślij zdarzenia `reading`/`decision`/`command`/`command_result` do lokalnego Bliźniaka
+
+### Safety Guardian — blokady programowe i sprzętowe
+- [x] Blokady programowe: maks. czas ciągłej pracy, brak wzrostu wilgotności, limit dzienny (z Fazy 0)
+- [ ] Przenieś Strażnika na sprzęt: force-close realnie zamyka zawór/pompę
+- [ ] **Sprzętowy interlock odcinający pompkę przy braku wody** (pływak/poziom → fizyczne odcięcie zasilania pompy, niezależne od software'u)
+- [ ] Zdefiniowany stan bezpieczny przy utracie czujnika (jakość `fault` → zawory zamknięte)
+- [ ] Zdefiniowane zachowanie przy utracie zasilania (zawór normalnie-zamknięty / watchdog)
+- [ ] Zatrzask usterki + wymóg interwencji człowieka (jak w symulacji), zapis `safety_event`
+- [ ] Walidacja komend po stronie serwera przed persystencją (`SafetyGuardianService` — weto/allow) `[~ zaczęte]`
+
+### Łączność Edge ↔ Server (telemetria)
+- [ ] Postaw broker MQTT (Mosquitto) — lokalnie w sieci szklarni
+- [ ] Zaimplementuj obsługę protokołu MQTT dla telemetrii na krawędzi (`paho-mqtt`): publikacja zdarzeń Bliźniaka w górę
+- [ ] Bufor offline + retry na krawędzi: gdy broker/serwer nieosiągalny, kolejkuj lokalnie i dopchnij po powrocie
+- [ ] Subskrybent MQTT na serwerze (`MQTTnet`) lejący do tej samej ścieżki persystencji co REST ingest
+- [ ] TLS + uwierzytelnianie na brokerze (nie zostawiaj otwartego MQTT)
+
+### Server DB / API
+- [x] Rejestr czujników (`SensorRegistryService`) `[~ zaczęte]`
+- [x] Zapytania czasowe po historii (`TimeSeriesQueryService`) `[~ zaczęte]`
+- [ ] Endpoint statusu urządzenia/łączności (kiedy krawędź ostatnio się odezwała)
+- [ ] Idempotencja ingestu (deduplikacja po id zdarzenia/`ts`), by retry nie dublował danych
+
+### QA / Testy — Faza 1
+- [ ] Test hardware-in-the-loop: realny czujnik + zawór wykonują pełny cykl nawodnienia
+- [ ] Test interlocku sprzętowego: odetnij wodę → potwierdź, że pompa fizycznie gaśnie (niezależnie od software'u)
+- [ ] Test utraty łączności: wyłącz serwer → krawędź dalej podlewa i buforuje telemetrię; po powrocie dane docierają
+- [ ] Test utraty czujnika: odłącz czujnik → system wchodzi w stan bezpieczny (zawory zamknięte)
+- [ ] Test integracyjny MQTT: publikacja z krawędzi → serwer zapisuje identyczne zdarzenia
+- [ ] Test walidacji komend: komenda naruszająca limit → serwer/krawędź ją wetuje i loguje `safety_event`
+
+---
+
+## Faza 2 — Automatyzacja sterowana czujnikami
+
+> Cel: utrzymywanie warunków względem progów w wielu domenach. Pierwsza realna redukcja pracy.
+> Uwaga: pojawia się **druga pętla** → potrzebny Arbiter (koordynacja konfliktów).
+
+### Sensor Network Layer — rozbudowa czujników
+- [ ] Dodaj czujnik temperatury/wilgotności powietrza (np. DHT22 / SHT31 przez I2C)
+- [ ] Dodaj czujnik temperatury gleby (np. DS18B20, 1-Wire)
+- [ ] (Opcjonalnie) czujnik CO₂ i natężenia światła
+- [ ] Wykrywanie dryfu/awarii czujnika: sanity-check zakresu, wiek próbki, flaga jakości
+
+### Climate Control System — druga pętla (wentylacja/grzanie)
+- [ ] `Climate` domain controller: utrzymanie temperatury/wilgotności względem progów
+- [ ] Sterowanie wentylatorem/wietrznikiem (przekaźnik GPIO)
+- [ ] Histereza, by uniknąć oscylacji (jak w regule nawadniania)
+
+### Control Orchestration / Arbiter — koordynator (NOWY, pojawia się przy 2. pętli)
+- [ ] Wprowadź Arbitra między Inteligencję a kontrolery domenowe
+- [ ] Reguła konfliktu: nawadnianie podnosi wilgotność vs klimat osusza — rozstrzyganie priorytetu
+- [ ] Sekwencjonowanie działań (nie odpalaj sprzecznych aktuatorów naraz)
+- [ ] Egzekwowanie prostego budżetu energii jako polityki (bez osobnego podsystemu Energii jeszcze)
+
+### Crop Intelligence Layer — reguły progowe (na razie deterministyczne)
+- [ ] Wynieś progi do konfiguracji per uprawa (jeszcze bez Profili Uprawy)
+- [ ] Progi zależne od pory dnia (np. inne nawadnianie w nocy)
+- [ ] Zapisuj `decision` z jawnym powodem (wyjaśnialność od początku)
+
+### Alerting / User Interaction Layer
+- [ ] Wykrywanie warunków poza zakresem → zdarzenie alarmu w Bliźniaku
+- [ ] Prosty kanał powiadomień do użytkownika (e-mail/push/webhook) przy `safety_event`/alarmie
+- [ ] Endpoint/API listy aktywnych alarmów dla przyszłej mobilki
+
+### QA / Testy — Faza 2
+- [ ] Test Arbitra: symuluj konflikt nawadnianie↔klimat → potwierdź brak oscylacji i poprawny priorytet
+- [ ] Test progów dobowych: zmiana pory → zmiana zachowania sterowania
+- [ ] Test wykrywania awarii czujnika: wstrzyknij dryf/zakres poza normę → flaga jakości + alarm
+- [ ] Test end-to-end wielu pętli przez kilka symulowanych dni bez fałszywych alarmów
+- [ ] Test powiadomień: wywołaj `safety_event` → użytkownik dostaje alert
+
+---
+
+## Przyszłe Fazy (placeholdery — rozpisać gdy Faza 2 dojrzeje)
+
+### Faza 3 — System Profili Uprawy (Crop Profile Management)
+- [ ] Encja/magazyn Profili Uprawy (wersjonowanie, provenance) `[~ CropProfileService zaczęte na serwerze]`
+- [ ] Wybór profilu i celu optymalizacji przez użytkownika
+- [ ] Etapy wzrostu przesuwające wartości zadane automatycznie
+- [ ] (szczegóły do rozpisania)
+
+### Faza 4 — Cyfrowy Bliźniak + optymalizacja
+- [ ] Pełna historia per uprawa: zdjęcia, zdarzenia, wyniki zbiorów
+- [ ] Rejestrowanie wyników/jakości zbiorów (prawda źródłowa do uczenia)
+- [ ] Rekomendacje ulepszeń profilu (doradcze), korelacja działania → wynik
+- [ ] (szczegóły do rozpisania)
+
+### Faza 5 — Pół-autonomiczne decyzje
+- [ ] Decyzje z progami pewności (wysoka → działaj, niska → pytaj)
+- [ ] Wykrywanie chorób/niedoborów z obrazów
+- [ ] Wyjaśnienia decyzji dla użytkownika
+- [ ] (szczegóły do rozpisania)
+
+### Faza 6 — Pełna autonomia
+- [ ] Pełny cykl uprawy autonomicznie, eskalacja tylko prawdziwych wyjątków
+- [ ] Zarządzanie zasobami (woda/energia/składniki), Energy Management jako pełny podsystem
+- [ ] Generalizacja na hydroponikę/akwaponikę/wertykalną
+- [ ] (szczegóły do rozpisania)

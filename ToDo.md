@@ -104,7 +104,8 @@ Komponenty w nagłówkach `###` odpowiadają podsystemom z `architecture.md`.
 - [ ] Zdefiniowane zachowanie przy utracie zasilania (zawór normalnie-zamknięty / watchdog)
 - [ ] Zatrzask usterki + wymóg interwencji człowieka (jak w symulacji), zapis `safety_event`
 - [~] Walidacja komend po stronie serwera przed persystencją (`SafetyGuardianService` — weto/allow)
-- [ ] 🐛 BUG: `SafetyGuardianService` rzuca nieprzetłumaczalnym zapytaniem EF Core (`SensorMetadata.LastReadingUtc < staleThreshold`) → łapane jako `allowed:false`, więc wetuje **każdą** komendę. Przepisać zapytanie (np. policz próg w pamięci / `AsEnumerable`). Wykryte testem integracyjnym mostu.
+- [x] 🐛 FIX: `SafetyGuardianService` wetował każdą komendę przez nieprzetłumaczalne zapytanie EF (`GetStaleSensorsAsync`, `DateTimeOffset <`). Porównanie dat przeniesione do pamięci; zweryfikowane e2e (`_verdict: allowed:true`).
+- [ ] 🐛 BUG (do naprawy): `GetLatestSensorReadingAsync` filtruje `sensorIds.Contains(e.Payload)` — porównuje ID czujnika z całym JSON-em payloadu, więc nigdy nie trafi. Reguły freeze/overheat de facto nie działają. Wyciągnąć `sensor` z payloadu przed porównaniem.
 
 ### Łączność Edge ↔ Server (telemetria)
 - [x] Publisher REST + wzorzec outbox (watermark) na krawędzi: `run.py --publish`, transport wymienialny (`sync/transport.py`)

@@ -146,9 +146,13 @@ public class SensorRegistryService
     public async Task<List<SensorMetadata>> GetStaleSensorsAsync(TimeSpan staleAfter)
     {
         var staleThreshold = DateTimeOffset.UtcNow - staleAfter;
-        return await _db.SensorMetadata
+        // SQLite's EF provider can't translate DateTimeOffset '<' comparisons, so
+        // load the (small) registry and evaluate freshness in memory. Keeps the
+        // Safety Guardian from throwing and vetoing every command.
+        var sensors = await _db.SensorMetadata.ToListAsync();
+        return sensors
             .Where(s => s.LastReadingUtc == null || s.LastReadingUtc < staleThreshold)
-            .ToListAsync();
+            .ToList();
     }
 
     /// <summary>

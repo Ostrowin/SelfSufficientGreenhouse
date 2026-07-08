@@ -54,7 +54,7 @@ Guiding principle: subsystem boundaries follow **change cadence, failure isolati
 
 ### 2. Climate Control System
 
-- **Responsibility:** Maintain the air/light environment — temperature, humidity, CO₂, ventilation, supplemental lighting — against target setpoints.
+- **Responsibility:** Maintain the air/light environment — temperature, humidity, CO₂, ventilation, supplemental lighting, **and active cooling (automatic shading + forced ventilation)** — against target setpoints. Under intensifying heat waves, cooling ranks with heating, not below it.
 - **Inputs:** Environmental setpoints (from the Arbiter); climate sensor readings; energy budget.
 - **Outputs:** Actuator commands (vents, heater, fans, lights); achieved-vs-target status.
 - **Depends on:** Device Gateway, Control Orchestration, Energy Management, Safety Guardian.
@@ -78,7 +78,7 @@ Guiding principle: subsystem boundaries follow **change cadence, failure isolati
 
 ### 5. Crop Intelligence Layer
 
-- **Responsibility:** The brain. Turn live state + the active Crop Profile + Digital Twin history into decisions: setpoints per growth stage, anomaly detection, predictions, and profile-improvement recommendations. Every consequential decision carries an explanation.
+- **Responsibility:** The brain. Turn live state + the active Crop Profile + Digital Twin history into decisions: setpoints per growth stage, anomaly detection, predictions, and profile-improvement recommendations. Every consequential decision carries an explanation. Includes heat-wave prediction (Twin history + weather forecast) that drives preemptive irrigation for evaporative cooling, plus proactive shading/ventilation.
 - **Inputs:** Normalized state; active Crop Profile; Twin history; user goal/guardrails.
 - **Outputs:** Desired setpoints (to the Arbiter, not directly to actuators); recommendations, alerts, explanations (to the user); observations (to the Twin).
 - **Depends on:** Data & History, Crop Profile Management, Device Gateway (read-only state).

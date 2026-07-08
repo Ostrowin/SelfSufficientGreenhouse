@@ -54,6 +54,7 @@ Organizing principle: each phase is a **rung on the autonomy ladder**, not a fea
 **System can:**
 
 - Maintain setpoints via threshold/rule control (moisture < X → irrigate; temp > Y → vent).
+- Active cooling as first-class as heating: shading (blinds/shade nets) and forced ventilation for heat-wave defense.
 - Alert on out-of-band conditions and flag basic anomalies.
 - Keep conditions inside a box **the user draws** — deterministic and fully explainable, no learning.
 
@@ -96,6 +97,7 @@ Organizing principle: each phase is a **rung on the autonomy ladder**, not a fea
 - Maintain a full Digital Twin per cultivation: sensor history, images, events, interventions, harvest results, predictions.
 - Correlate actions → outcomes; recommend profile improvements; run controlled comparisons between profiles.
 - Surface trajectory predictions. Learning is **advisory** here, not yet autonomous action.
+- Predict heat waves (Twin history + weather forecast) and *recommend* preemptive irrigation for evaporative cooling — before leaves scorch.
 
 **User still must:** Review recommendations and approve profile changes; log harvest results and quality (the ground truth that makes learning possible); make high-level calls. Role shifts to **curator**.
 
@@ -116,6 +118,7 @@ Organizing principle: each phase is a **rung on the autonomy ladder**, not a fea
 
 - Propose and, within bounds, enact non-trivial decisions: mid-cultivation strategy shifts, disease/pest/deficiency detection from images, re-prioritizing optimization goals, pre-empting predicted problems.
 - Operate on confidence thresholds: high-confidence → act; low-confidence → ask.
+- Act on heat-wave forecasts autonomously: pre-cool via preemptive irrigation, shading, and forced ventilation ahead of the spike.
 - Explain the "why" of every decision.
 
 **User still must:** Approve consequential or low-confidence decisions, set the goal and guardrails, handle physical exceptions. Reviews reports rather than driving.

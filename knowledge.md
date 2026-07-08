@@ -27,6 +27,7 @@ The system is responsible for everything else.
 - Every crop has its own Crop Profile.
 - Every crop has its own Digital Twin.
 - The system continuously learns from crop history.
+- Cooling matters as much as heating: under heat waves, shading and forced ventilation defend the crop, and irrigation can pre-cool it (evaporative cooling).
 
 ---
 

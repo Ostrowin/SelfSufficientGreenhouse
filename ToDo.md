@@ -71,8 +71,8 @@ Komponenty w nagłówkach `###` odpowiadają podsystemom z `architecture.md`.
 - [x] Testy jednostkowe Strażnika (blokady: brak wzrostu wilgotności, maks. czas, limit dzienny)
 - [x] Uruchomienie symulacji 7 dni (scenariusz `normal` i `stuck-valve`) + weryfikacja logu Bliźniaka
 - [x] Smoke test serwera (POST → summary → events przez `curl`)
-- [ ] Test integracyjny: krawędź eksportuje batch zdarzeń → serwer ingest → `summary` zgadza się z lokalnym logiem
-- [ ] Test kontraktu schematu: to samo zdarzenie parsuje się identycznie po stronie Python i .NET
+- [x] Test integracyjny: krawędź publikuje → serwer ingest → `summary` zgadza się z lokalnym logiem (4073/4073, live)
+- [~] Test kontraktu schematu: to samo zdarzenie parsuje się identycznie po stronie Python i .NET (command wyrównany do `domain`/`command_type`; brak jeszcze wspólnego dokumentu kontraktu)
 
 ---
 
@@ -103,13 +103,17 @@ Komponenty w nagłówkach `###` odpowiadają podsystemom z `architecture.md`.
 - [ ] Zdefiniowany stan bezpieczny przy utracie czujnika (jakość `fault` → zawory zamknięte)
 - [ ] Zdefiniowane zachowanie przy utracie zasilania (zawór normalnie-zamknięty / watchdog)
 - [ ] Zatrzask usterki + wymóg interwencji człowieka (jak w symulacji), zapis `safety_event`
-- [ ] Walidacja komend po stronie serwera przed persystencją (`SafetyGuardianService` — weto/allow) `[~ zaczęte]`
+- [~] Walidacja komend po stronie serwera przed persystencją (`SafetyGuardianService` — weto/allow)
+- [ ] 🐛 BUG: `SafetyGuardianService` rzuca nieprzetłumaczalnym zapytaniem EF Core (`SensorMetadata.LastReadingUtc < staleThreshold`) → łapane jako `allowed:false`, więc wetuje **każdą** komendę. Przepisać zapytanie (np. policz próg w pamięci / `AsEnumerable`). Wykryte testem integracyjnym mostu.
 
 ### Łączność Edge ↔ Server (telemetria)
+- [x] Publisher REST + wzorzec outbox (watermark) na krawędzi: `run.py --publish`, transport wymienialny (`sync/transport.py`)
+- [x] Bufor offline + retry na krawędzi: watermark stoi przy błędzie, ponawia; pętla sterowania działa niezależnie
+- [ ] Przenieś publikację poza wątek pętli sterowania (na sprzęcie wolny/niedostępny serwer nie może zablokować sterowania)
 - [ ] Postaw broker MQTT (Mosquitto) — lokalnie w sieci szklarni
-- [ ] Zaimplementuj obsługę protokołu MQTT dla telemetrii na krawędzi (`paho-mqtt`): publikacja zdarzeń Bliźniaka w górę
-- [ ] Bufor offline + retry na krawędzi: gdy broker/serwer nieosiągalny, kolejkuj lokalnie i dopchnij po powrocie
+- [ ] Zaimplementuj `MqttTransport` (`paho-mqtt`) — ten sam publisher, tolerancja przerywanej łączności
 - [ ] Subskrybent MQTT na serwerze (`MQTTnet`) lejący do tej samej ścieżki persystencji co REST ingest
+- [ ] Idempotencja ingestu (dedup po id/`ts`) → dostarczenie exactly-once (dziś at-least-once)
 - [ ] TLS + uwierzytelnianie na brokerze (nie zostawiaj otwartego MQTT)
 
 ### Server DB / API
@@ -121,7 +125,7 @@ Komponenty w nagłówkach `###` odpowiadają podsystemom z `architecture.md`.
 ### QA / Testy — Faza 1
 - [ ] Test hardware-in-the-loop: realny czujnik + zawór wykonują pełny cykl nawodnienia
 - [ ] Test interlocku sprzętowego: odetnij wodę → potwierdź, że pompa fizycznie gaśnie (niezależnie od software'u)
-- [ ] Test utraty łączności: wyłącz serwer → krawędź dalej podlewa i buforuje telemetrię; po powrocie dane docierają
+- [x] Test utraty łączności (jednostkowo): błąd transportu → watermark stoi, zdarzenia buforowane, po powrocie dostarczone (`test_publisher.py`)
 - [ ] Test utraty czujnika: odłącz czujnik → system wchodzi w stan bezpieczny (zawory zamknięte)
 - [ ] Test integracyjny MQTT: publikacja z krawędzi → serwer zapisuje identyczne zdarzenia
 - [ ] Test walidacji komend: komenda naruszająca limit → serwer/krawędź ją wetuje i loguje `safety_event`

@@ -77,7 +77,9 @@ class ControlLoop:
         if result.final_open != self.valve.is_open:
             cmd = "open" if result.final_open else "close"
             self.valve.set(result.final_open)
-            self.log.append(events.command(t, self.cid, "water_valve", cmd))
+            self.log.append(events.command(
+                t, self.cid, "water_valve", cmd,
+                domain="irrigation", command_type=f"valve.{cmd}"))
             self.log.append(events.command_result(t, self.cid, "water_valve", cmd, ok=True))
         self.watering = result.final_open
 

@@ -54,8 +54,13 @@ def decision(t: datetime, cid: str, rule: str, inputs: dict, action: str, reason
                  {"rule": rule, "inputs": inputs, "action": action, "reason": reason})
 
 
-def command(t: datetime, cid: str, actuator: str, command: str) -> Event:
-    return Event(_iso(t), cid, EventType.COMMAND, {"actuator": actuator, "command": command})
+def command(t: datetime, cid: str, actuator: str, command: str,
+            domain: str, command_type: str) -> Event:
+    # `domain` + `command_type` are the fields the server's Safety Guardian
+    # validates on. `actuator` + `command` stay for local readability.
+    return Event(_iso(t), cid, EventType.COMMAND,
+                 {"domain": domain, "command_type": command_type,
+                  "actuator": actuator, "command": command})
 
 
 def command_result(t: datetime, cid: str, actuator: str, command: str, ok: bool, detail: str = "") -> Event:

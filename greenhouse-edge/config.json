@@ -23,5 +23,10 @@
     "no_rise_grace_minutes": 15,
     "no_rise_min_delta": 1.0,
     "valve_flow_lpm": 0.1
+  },
+  "server": {
+    "url": "http://localhost:5080/api/telemetry/events",
+    "batch_size": 200,
+    "publish_every_ticks": 12
   }
 }

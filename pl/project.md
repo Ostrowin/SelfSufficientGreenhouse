@@ -165,6 +165,15 @@ AI powinno pozostawać wyjaśnialne, gdy tylko to możliwe.
 
 ---
 
+# Odporność na fale upałów
+
+Fale upałów się nasilają. Chłodzenie szklarni jest równie ważne jak jej ogrzewanie — czasem ważniejsze.
+
+- **Aktywne chłodzenie jest pierwszorzędne.** Automatyczne cieniowanie (rolety / siatki cieniujące) i wymuszona wentylacja stoją na równi z grzaniem, nie poniżej.
+- **Predykcyjne wstępne chłodzenie.** Od Fazy 4/5 nawadnianie powinno przewidywać fale upałów z Cyfrowego Bliźniaka i prognozy pogody oraz podlewać wyprzedzająco (chłodzenie ewaporacyjne), zanim słońce spali liście — a nie reagować dopiero po skoku temperatury.
+
+---
+
 # Złota zasada
 
 Przed wprowadzeniem jakiejkolwiek nowej funkcji zawsze zapytaj:

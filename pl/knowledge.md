@@ -27,6 +27,7 @@ Za wszystko pozostałe odpowiada system.
 - Każda uprawa ma własny Profil Uprawy (Crop Profile).
 - Każda uprawa ma własnego Cyfrowego Bliźniaka (Digital Twin).
 - System nieustannie uczy się z historii upraw.
+- Chłodzenie jest tak samo ważne jak grzanie: podczas fal upałów cieniowanie i wymuszona wentylacja chronią uprawę, a nawadnianie może ją wstępnie schłodzić (chłodzenie ewaporacyjne).
 
 ---
 

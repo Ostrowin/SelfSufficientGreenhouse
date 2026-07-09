@@ -54,6 +54,7 @@ Zasada porządkująca: każda faza to **szczebel na drabinie autonomii**, a nie 
 **Co system potrafi:**
 
 - Utrzymywać wartości zadane przez sterowanie progowe/regułowe (wilgotność < X → nawodnij; temperatura > Y → wentyluj).
+- Aktywne chłodzenie na równi z grzaniem: cieniowanie (rolety/siatki cieniujące) i wymuszona wentylacja jako obrona przed falą upałów.
 - Alarmować przy warunkach poza zakresem i oznaczać podstawowe anomalie.
 - Utrzymywać warunki w ramach **granic wyznaczonych przez użytkownika** — deterministycznie i w pełni wyjaśnialnie, bez uczenia się.
 
@@ -96,6 +97,7 @@ Zasada porządkująca: każda faza to **szczebel na drabinie autonomii**, a nie 
 - Utrzymywać pełnego Cyfrowego Bliźniaka na uprawę: historia czujników, zdjęcia, zdarzenia, interwencje, wyniki zbiorów, predykcje.
 - Korelować działania → wyniki; rekomendować ulepszenia profilu; prowadzić kontrolowane porównania między profilami.
 - Ujawniać predykcje trajektorii. Uczenie jest tu **doradcze**, jeszcze nie autonomiczne.
+- Przewidywać fale upałów (historia Bliźniaka + prognoza pogody) i *rekomendować* wyprzedzające nawadnianie dla chłodzenia ewaporacyjnego — zanim liście się spalą.
 
 **Co użytkownik nadal musi robić:** Przeglądać rekomendacje i zatwierdzać zmiany profilu; rejestrować wyniki i jakość zbiorów (prawda źródłowa, która umożliwia uczenie); podejmować decyzje wysokiego poziomu. Rola przechodzi w **kuratora**.
 
@@ -116,6 +118,7 @@ Zasada porządkująca: każda faza to **szczebel na drabinie autonomii**, a nie 
 
 - Proponować i, w wyznaczonych granicach, wykonywać nietrywialne decyzje: zmiany strategii w trakcie uprawy, wykrywanie chorób/szkodników/niedoborów z obrazów, zmiana priorytetów celów optymalizacji, uprzedzanie przewidywanych problemów.
 - Działać na progach pewności: wysoka pewność → działaj; niska pewność → zapytaj.
+- Reagować autonomicznie na prognozy fal upałów: wstępnie schładzać przez wyprzedzające nawadnianie, cieniowanie i wymuszoną wentylację przed skokiem temperatury.
 - Wyjaśniać „dlaczego" każdej decyzji.
 
 **Co użytkownik nadal musi robić:** Zatwierdzać decyzje istotne lub o niskiej pewności, ustawiać cel i bariery bezpieczeństwa, obsługiwać wyjątki fizyczne. Przegląda raporty zamiast prowadzić.

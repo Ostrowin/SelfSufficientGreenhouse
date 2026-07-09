@@ -54,7 +54,7 @@ Zasada przewodnia: granice podsystemów wynikają z **tempa zmian, izolacji awar
 
 ### 2. System Sterowania Klimatem
 
-- **Odpowiedzialność:** Utrzymywać środowisko powietrza/światła — temperaturę, wilgotność, CO₂, wentylację, doświetlanie — względem wartości zadanych.
+- **Odpowiedzialność:** Utrzymywać środowisko powietrza/światła — temperaturę, wilgotność, CO₂, wentylację, doświetlanie **oraz aktywne chłodzenie (automatyczne cieniowanie + wymuszona wentylacja)** — względem wartości zadanych. Podczas nasilających się fal upałów chłodzenie stoi na równi z grzaniem, nie poniżej.
 - **Wejścia:** Wartości zadane środowiska (od Arbitra); odczyty czujników klimatu; budżet energii.
 - **Wyjścia:** Komendy aktuatorów (wietrzniki, grzałka, wentylatory, oświetlenie); status osiągnięte-vs-cel.
 - **Zależy od:** Bramki Urządzeń, Orkiestracji Sterowania, Zarządzania Energią, Strażnika Bezpieczeństwa.
@@ -78,7 +78,7 @@ Zasada przewodnia: granice podsystemów wynikają z **tempa zmian, izolacji awar
 
 ### 5. Warstwa Inteligencji Uprawy
 
-- **Odpowiedzialność:** Mózg. Przekształcać stan bieżący + aktywny Profil Uprawy + historię Cyfrowego Bliźniaka w decyzje: wartości zadane per etap wzrostu, wykrywanie anomalii, predykcje i rekomendacje ulepszeń profilu. Każda istotna decyzja niesie wyjaśnienie.
+- **Odpowiedzialność:** Mózg. Przekształcać stan bieżący + aktywny Profil Uprawy + historię Cyfrowego Bliźniaka w decyzje: wartości zadane per etap wzrostu, wykrywanie anomalii, predykcje i rekomendacje ulepszeń profilu. Każda istotna decyzja niesie wyjaśnienie. Obejmuje przewidywanie fal upałów (historia Bliźniaka + prognoza pogody), które napędza wyprzedzające nawadnianie dla chłodzenia ewaporacyjnego oraz proaktywne cieniowanie/wentylację.
 - **Wejścia:** Znormalizowany stan; aktywny Profil Uprawy; historia Bliźniaka; cel/bariery użytkownika.
 - **Wyjścia:** Pożądane wartości zadane (do Arbitra, nie wprost do aktuatorów); rekomendacje, alarmy, wyjaśnienia (do użytkownika); obserwacje (do Bliźniaka).
 - **Zależy od:** Danych i Historii, Zarządzania Profilami Uprawy, Bramki Urządzeń (odczyt stanu).

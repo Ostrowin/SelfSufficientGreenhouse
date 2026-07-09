@@ -170,26 +170,37 @@ public class SafetyGuardianService
     private async Task<double?> GetLatestSensorReadingAsync(string cultivationId, string sensorType)
     {
         var sensors = await _sensorRegistry.ListSensorsByTypeAsync(sensorType);
-        var sensorIds = sensors.Where(s => s.LocationCultivationId == cultivationId).Select(s => s.SensorId).ToList();
+        var sensorIds = sensors.Where(s => s.LocationCultivationId == cultivationId).Select(s => s.SensorId).ToHashSet();
 
-        if (!sensorIds.Any())
+        if (sensorIds.Count == 0)
             return null;
 
-        var latestEvent = await _db.Events
-            .Where(e => e.CultivationId == cultivationId && e.Type == "reading" && sensorIds.Contains(e.Payload))
+        // The sensor id lives INSIDE the reading payload JSON (payload.sensor), not
+        // in the payload column itself. SQLite/EF can't translate that lookup, so we
+        // scan recent readings newest-first and match in memory. (The previous
+        // `sensorIds.Contains(e.Payload)` compared an id to the whole JSON blob and
+        // never matched, so freeze/overheat rules never fired.)
+        var candidatePayloads = await _db.Events
+            .Where(e => e.CultivationId == cultivationId && e.Type == "reading")
             .OrderByDescending(e => e.Id)
-            .FirstOrDefaultAsync();
+            .Select(e => e.Payload)
+            .Take(500)
+            .ToListAsync();
 
-        if (latestEvent is null)
-            return null;
-
-        try
+        foreach (var payloadJson in candidatePayloads)
         {
-            var payload = JsonSerializer.Deserialize<JsonElement>(latestEvent.Payload);
-            if (payload.TryGetProperty("value", out var v) && v.TryGetDouble(out var d))
-                return d;
+            try
+            {
+                var payload = JsonSerializer.Deserialize<JsonElement>(payloadJson);
+                if (payload.TryGetProperty("sensor", out var sensorProp)
+                    && sensorIds.Contains(sensorProp.GetString() ?? string.Empty)
+                    && payload.TryGetProperty("value", out var v) && v.TryGetDouble(out var d))
+                {
+                    return d;
+                }
+            }
+            catch { }
         }
-        catch { }
 
         return null;
     }

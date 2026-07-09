@@ -229,3 +229,33 @@ the Device Gateway / edge vs. Digital Twin + Intelligence boundary in
 `architecture.md`.
 
 Status: Accepted
+
+---
+
+## DEC-005
+
+Soil analysis via a single digital RS485 (Modbus RTU) sensor, not a set of
+analog probes behind an ADC.
+
+- One 7-in-1 soil device delivers **moisture, temperature, pH, EC, and NPK
+  (nitrogen / phosphorus / potassium)** over RS485 / Modbus RTU (USB-RS485
+  adapter or a MAX485 / RS485 HAT on the Pi's UART).
+- Consequences:
+  1. **No ADC (ADS1115) needed** — the sensor is digital.
+  2. **One physical device → many readings per tick.** The `Sensor` seam and the
+     Digital Twin schema must handle multiple metrics from a single source
+     (today `Sensor.read()` returns one `Reading`).
+  3. **Nutrient data (pH/EC/NPK) arrives already in Phase 1**, earlier than the
+     roadmap assumed (Phase 2/4). The Twin schema must accommodate it from the
+     start — this is exactly the "most expensive mistake" flagged in Phase 0.
+  4. The serial/Modbus transport needs third-party libraries (`pyserial` +
+     `minimalmodbus`/`pymodbus`), which **breaks the edge's current
+     "standard-library-only" property**. Accepted deliberately for user value
+     over technical purity (see AI Contributor Guidelines).
+
+Rationale: an all-in-one digital probe is simpler to wire and calibrate than
+several analog probes plus an ADC, and it pulls the knowledge-rich soil
+chemistry signals forward cheaply. It maps to the Device Gateway (read side) and
+feeds both Irrigation and Nutrient Management in `architecture.md`.
+
+Status: Proposed (target direction; hardware on the way)

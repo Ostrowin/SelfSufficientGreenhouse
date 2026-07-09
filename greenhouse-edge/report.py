@@ -28,7 +28,9 @@ def main() -> None:
                MIN(json_extract(payload, '$.value')) AS min_m,
                MAX(json_extract(payload, '$.value')) AS max_m,
                COUNT(*) AS readings
-        FROM events WHERE type = 'reading' GROUP BY day ORDER BY day
+        FROM events
+        WHERE type = 'reading' AND json_extract(payload, '$.sensor') = 'soil_moisture'
+        GROUP BY day ORDER BY day
         """
     ).fetchall()
 

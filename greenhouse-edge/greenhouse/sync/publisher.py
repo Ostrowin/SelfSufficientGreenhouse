@@ -22,6 +22,7 @@ it exactly-once; until then duplicates are possible in that narrow window.
 from __future__ import annotations
 
 import json
+import threading
 from dataclasses import dataclass
 
 from .transport import Transport, TransportError
@@ -79,3 +80,46 @@ class TwinPublisher:
                 return PublishReport(total_sent, ok=True, buffered=0)
         remaining = self.log.count_after(self.log.get_watermark(self.name))
         return PublishReport(total_sent, ok=True, buffered=remaining)
+
+
+class BackgroundPublisher:
+    """Runs a TwinPublisher on its own thread so publishing never blocks control.
+
+    DEC-004: the edge must keep sensing/deciding/acting even when the server is
+    slow or unreachable. Draining the outbox involves network I/O, so it must
+    not share the control-loop thread. This wraps a publisher, drains it every
+    `interval_seconds`, and does a final catch-up drain on `stop()`.
+
+    The wrapped publisher must hold its **own** EventLog connection (opened with
+    check_same_thread=False) — see run.py.
+    """
+
+    def __init__(self, publisher: TwinPublisher, interval_seconds: float = 2.0) -> None:
+        self._pub = publisher
+        self._interval = interval_seconds
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+        self._total_sent = 0
+        self._last = PublishReport(sent=0, ok=True, buffered=0)
+
+    def start(self) -> None:
+        self._thread = threading.Thread(target=self._run, name="twin-publisher", daemon=True)
+        self._thread.start()
+
+    def _run(self) -> None:
+        while not self._stop.is_set():
+            self._drain_once()
+            self._stop.wait(self._interval)
+
+    def _drain_once(self) -> None:
+        rep = self._pub.drain()
+        self._total_sent += rep.sent
+        self._last = rep
+
+    def stop(self) -> PublishReport:
+        """Signal the thread to stop, join it, then drain once more to catch up."""
+        self._stop.set()
+        if self._thread is not None:
+            self._thread.join(timeout=self._interval + 10.0)
+        self._drain_once()  # final catch-up, on the caller's thread (no overlap)
+        return PublishReport(self._total_sent, self._last.ok, self._last.buffered, self._last.error)

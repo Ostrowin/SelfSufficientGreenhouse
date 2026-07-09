@@ -25,7 +25,7 @@ from greenhouse.control.safety import SafetyGuardian
 from greenhouse.devices.actuator import SimValve
 from greenhouse.devices.sensor import SimMoistureSensor
 from greenhouse.sim.soil_model import SoilModel
-from greenhouse.sync.publisher import PublishReport, TwinPublisher
+from greenhouse.sync.publisher import BackgroundPublisher, TwinPublisher
 from greenhouse.sync.transport import RestTransport
 from greenhouse.twin import events
 from greenhouse.twin.event_log import EventLog
@@ -79,35 +79,35 @@ def main() -> None:
         start_time=start_time,
     )
 
-    # Optional: outbox publisher to the server. Best-effort — failures buffer
-    # locally and retry; they never interrupt the control loop.
-    publisher = None
+    # Optional: outbox publisher to the server, running on its own thread so a
+    # slow/unreachable server can never stall the control loop (DEC-004). It uses
+    # a separate SQLite connection to the same WAL Twin (check_same_thread=False).
+    background = None
+    log_pub = None
     if args.publish:
         srv = cfg.get("server", {})
         url = args.server_url or srv.get("url", "http://localhost:5080/api/telemetry/events")
-        publisher = TwinPublisher(log, RestTransport(url), batch_size=srv.get("batch_size", 200))
-        publish_every = srv.get("publish_every_ticks", 12)
-        print(f"  publishing to {url} (every {publish_every} ticks)")
+        log_pub = EventLog(args.db, check_same_thread=False)
+        publisher = TwinPublisher(log_pub, RestTransport(url), batch_size=srv.get("batch_size", 200))
+        background = BackgroundPublisher(publisher, interval_seconds=srv.get("publish_interval_seconds", 2.0))
+        background.start()
+        print(f"  publishing to {url} (background thread)")
 
     total_ticks = int(sim["run_days"] * 24 * 3600 / sim["tick_seconds"])
     fault_time = start_time + timedelta(days=3) if args.scenario == "stuck-valve" else None
     fault_injected = False
 
-    published_total = 0
-    for i in range(total_ticks):
+    for _ in range(total_ticks):
         if fault_time is not None and not fault_injected and loop.sim_time >= fault_time:
             valve.stuck = True
             fault_injected = True
             print(f"[{loop.sim_time.isoformat()}]  >>> FAULT INJECTED: water valve stuck (no flow)")
         loop.tick()
-        if publisher is not None and (i + 1) % publish_every == 0:
-            published_total += publisher.drain().sent  # best-effort; buffers on failure
 
     last_publish = None
-    if publisher is not None:
-        final = publisher.drain()
-        published_total += final.sent
-        last_publish = PublishReport(published_total, final.ok, final.buffered, final.error)
+    if background is not None:
+        last_publish = background.stop()  # joins the thread, final catch-up drain
+        log_pub.close()
     _print_summary(log, soil, guardian, args, last_publish)
     log.close()
 

@@ -5,10 +5,12 @@ must keep retrying when the server is down. These use a fake transport so no
 server is required.
 """
 
+import os
+import tempfile
 import unittest
 from datetime import datetime
 
-from greenhouse.sync.publisher import TwinPublisher
+from greenhouse.sync.publisher import BackgroundPublisher, TwinPublisher
 from greenhouse.sync.transport import Transport, TransportError
 from greenhouse.twin import events
 from greenhouse.twin.event_log import EventLog
@@ -116,6 +118,55 @@ class TestPublisher(unittest.TestCase):
         wire = t.all_sent[0]
         self.assertEqual(set(wire.keys()), {"ts", "cultivationId", "type", "payload"})
         self.assertIsInstance(wire["payload"], dict)
+
+
+class TestBackgroundPublisher(unittest.TestCase):
+    """The background publisher must deliver everything without the caller
+    ever driving a drain on the control-loop thread."""
+
+    def _tmp_db(self):
+        fd, path = tempfile.mkstemp(suffix=".db")
+        os.close(fd)
+        self.addCleanup(lambda: os.path.exists(path) and os.remove(path))
+        return path
+
+    def test_delivers_all_events_by_stop(self):
+        path = self._tmp_db()
+        log = EventLog(path, check_same_thread=False)
+        self.addCleanup(log.close)
+        add_events(log, 4)
+
+        t = FakeTransport()
+        bg = BackgroundPublisher(TwinPublisher(log, t), interval_seconds=0.05)
+        bg.start()
+        rep = bg.stop()  # joins the thread and does a final catch-up drain
+
+        self.assertTrue(rep.ok)
+        self.assertEqual(rep.buffered, 0)
+        self.assertEqual(len(t.all_sent), 4)
+
+    def test_buffers_when_server_down_then_recovers(self):
+        path = self._tmp_db()
+        log = EventLog(path, check_same_thread=False)
+        self.addCleanup(log.close)
+        add_events(log, 3)
+
+        t = FakeTransport()
+        t.fail = True
+        bg = BackgroundPublisher(TwinPublisher(log, t), interval_seconds=0.05)
+        bg.start()
+        down = bg.stop()
+        self.assertFalse(down.ok)
+        self.assertEqual(len(t.all_sent), 0)
+        self.assertEqual(log.get_watermark(), 0, "watermark must not advance while down")
+
+        # Server recovers; a fresh background pass delivers the buffered events.
+        t.fail = False
+        bg2 = BackgroundPublisher(TwinPublisher(log, t), interval_seconds=0.05)
+        bg2.start()
+        up = bg2.stop()
+        self.assertTrue(up.ok)
+        self.assertEqual(len(t.all_sent), 3)
 
 
 if __name__ == "__main__":

@@ -27,6 +27,6 @@
   "server": {
     "url": "http://localhost:5080/api/telemetry/events",
     "batch_size": 200,
-    "publish_every_ticks": 12
+    "publish_interval_seconds": 2.0
   }
 }

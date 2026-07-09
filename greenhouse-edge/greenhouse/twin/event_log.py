@@ -20,9 +20,14 @@ from .events import Event
 
 
 class EventLog:
-    def __init__(self, path: str):
-        self.conn = sqlite3.connect(path)
+    def __init__(self, path: str, check_same_thread: bool = True):
+        # The background publisher opens its own EventLog on the same file from
+        # another thread (check_same_thread=False). WAL lets one writer (the
+        # control loop) and readers coexist; busy_timeout avoids "database is
+        # locked" when the publisher writes its watermark.
+        self.conn = sqlite3.connect(path, check_same_thread=check_same_thread)
         self.conn.execute("PRAGMA journal_mode=WAL")
+        self.conn.execute("PRAGMA busy_timeout=5000")
         self._init_schema()
 
     def _init_schema(self) -> None:

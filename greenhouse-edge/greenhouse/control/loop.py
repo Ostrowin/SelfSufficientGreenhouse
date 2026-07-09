@@ -23,6 +23,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
+from ..devices.sensor import SOIL_MOISTURE
 from ..twin import events
 from ..twin.event_log import EventLog
 from .rule import IrrigationRule
@@ -56,20 +57,25 @@ class ControlLoop:
     def tick(self) -> None:
         t = self.sim_time
 
-        # 1. Sense
-        r = self.sensor.read()
-        self.log.append(events.reading(t, self.cid, r.sensor, r.value, r.unit, r.quality))
+        # 1. Sense — one poll may yield several metrics (e.g. the RS485 soil probe).
+        readings = self.sensor.read()
+        for r in readings:
+            self.log.append(events.reading(t, self.cid, r.sensor, r.value, r.unit, r.quality))
+
+        # The irrigation loop is driven by soil moisture; other metrics are
+        # recorded to the Twin now and consumed by later phases (Nutrient, etc.).
+        moisture = self._moisture(readings)
 
         # 2. Decide
-        d = self.rule.decide(r.value, self.watering)
+        d = self.rule.decide(moisture, self.watering)
         action = "water" if d.want_open else "idle"
         self.log.append(events.decision(
             t, self.cid, self.rule.name,
-            {"moisture": r.value, "watering": self.watering}, action, d.reason,
+            {"moisture": moisture, "watering": self.watering}, action, d.reason,
         ))
 
         # 3. Safety review (authoritative — may override the rule)
-        result = self.guardian.review(t, r.value, d.want_open, self.dt)
+        result = self.guardian.review(t, moisture, d.want_open, self.dt)
         for check, act, reason in result.events:
             self.log.append(events.safety_event(t, self.cid, check, act, reason))
 
@@ -86,3 +92,15 @@ class ControlLoop:
         # 5. Advance the simulated world over this tick
         self.soil.tick(self.dt, self.valve.flow_on())
         self.sim_time = t + timedelta(seconds=self.dt)
+
+    @staticmethod
+    def _moisture(readings) -> float:
+        """Pull the soil-moisture value out of a poll's readings.
+
+        The irrigation loop cannot run without it, so its absence is a
+        programming/config error, not a runtime condition to paper over.
+        """
+        for r in readings:
+            if r.sensor == SOIL_MOISTURE:
+                return r.value
+        raise ValueError(f"no {SOIL_MOISTURE!r} reading in this poll: {readings!r}")

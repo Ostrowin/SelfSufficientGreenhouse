@@ -42,7 +42,7 @@ Komponenty w nagłówkach `###` odpowiadają podsystemom z `architecture.md`.
 - [x] Każde zdarzenie: `ts`, `cultivation_id`, `type`, `payload` (JSON), (serwer) `received_at_utc`
 - [x] Krawędź: magazyn zdarzeń na SQLite (`twin/event_log.py`), tylko dopisywanie (bez UPDATE/DELETE)
 - [x] Serwer: encja `TwinEvent` + `TwinDbContext` (EF Core) z tym samym schematem
-- [ ] Spisz kontrakt schematu w jednym miejscu (np. `docs/twin-schema.md`), żeby krawędź i serwer się nie rozjechały
+- [x] Spisz kontrakt schematu w jednym miejscu (`docs/twin-schema.md`), żeby krawędź i serwer się nie rozjechały
 
 ### Device Gateway — szwy (krawędź, na razie symulacja)
 - [x] Interfejs `Sensor` (ABC) + `SimMoistureSensor`
@@ -72,7 +72,7 @@ Komponenty w nagłówkach `###` odpowiadają podsystemom z `architecture.md`.
 - [x] Uruchomienie symulacji 7 dni (scenariusz `normal` i `stuck-valve`) + weryfikacja logu Bliźniaka
 - [x] Smoke test serwera (POST → summary → events przez `curl`)
 - [x] Test integracyjny: krawędź publikuje → serwer ingest → `summary` zgadza się z lokalnym logiem (4073/4073, live)
-- [~] Test kontraktu schematu: to samo zdarzenie parsuje się identycznie po stronie Python i .NET (command wyrównany do `domain`/`command_type`; brak jeszcze wspólnego dokumentu kontraktu)
+- [~] Test kontraktu schematu: to samo zdarzenie parsuje się identycznie po stronie Python i .NET (command wyrównany do `domain`/`command_type`; kontrakt spisany w `docs/twin-schema.md`, brak jeszcze automatycznego testu cross-language)
 
 ---
 
@@ -82,13 +82,18 @@ Komponenty w nagłówkach `###` odpowiadają podsystemom z `architecture.md`.
 > Krawędź przechodzi z symulacji na sprzęt, ale logika (interfejsy) bez zmian.
 
 ### Device Gateway — prawdziwy sprzęt (Raspberry Pi 4)
-- [ ] Skonfiguruj Raspberry Pi OS Bookworm + włącz I2C (`raspi-config`)
-- [ ] Podłącz ADC ADS1115 (I2C) do pojemnościowego czujnika wilgotności gleby
-- [ ] Napisz `GpioMoistureSensor` (odczyt ADS1115) implementujący istniejący interfejs `Sensor`
-- [ ] Kalibracja czujnika: zmierz surowe wartości sucho/mokro, zapisz mapowanie w `config`
+> Sprzęt: **cyfrowy czujnik glebowy RS485 (Modbus RTU) 7-w-1** — wilgotność,
+> temperatura, pH, EC, NPK. Bez ADC (patrz DEC-005). Podłączenie przez adapter
+> USB-RS485 albo MAX485/HAT RS485 na UART Pi.
+- [ ] Skonfiguruj Raspberry Pi OS Bookworm; włącz UART (jeśli HAT RS485) lub podłącz adapter USB-RS485 (`/dev/ttyUSB0`)
+- [ ] Dodaj zależności krawędzi: `pyserial` + `minimalmodbus`/`pymodbus` (świadome złamanie „tylko stdlib", DEC-005) — zapisz w `requirements.txt`
+- [ ] Ustal mapę rejestrów Modbus czujnika (adres slave, rejestry, skalowanie) z dokumentacji urządzenia → do `config`
+- [x] Napisz `ModbusSoilSensor` implementujący interfejs `Sensor`; jeden odczyt urządzenia → **wiele metryk** (moisture/temp/pH/EC/N/P/K) — bez sprzętu, przez wstrzykiwany `reader` (fake w testach); realny `reader` (minimalmodbus) dojdzie ze sprzętem
+- [x] Rozszerz seam `Sensor`/schemat na wiele metryk z jednego źródła (`read()` zwraca listę `Reading`; pętla wybiera `soil_moisture`) — patrz kontrakt schematu w Fazie 0
+- [ ] Kalibracja: sprawdź odczyty wobec znanej referencji (mokra/sucha gleba, roztwory pH/EC), zapisz ewentualne offsety w `config`
 - [ ] Napisz `GpioValve`/`GpioPump` (sterowanie przekaźnikiem/MOSFET GPIO) implementujący `Actuator`
-- [ ] Oznacz jakość odczytu (`ok`/`stale`/`fault`) na podstawie zakresu i wieku próbki
-- [ ] Warstwa konfiguracji: piny GPIO, kanały I2C, kalibracja w jednym pliku (`config.yaml`/`.json`)
+- [~] Oznacz jakość odczytu (`ok`/`stale`/`fault`) — `ModbusSoilSensor` taguje `fault` przy błędzie odczytu/braku metryki; zostaje `stale` po wieku próbki i sanity-check zakresu
+- [ ] Warstwa konfiguracji: port/prędkość szeregowa, adres Modbus, mapa rejestrów, piny GPIO aktuatorów w jednym pliku (`config.json`)
 
 ### Irrigation System — pętla nawadniania na sprzęcie
 - [ ] Uruchom istniejącą pętlę progową na prawdziwym czujniku i zaworze
@@ -105,12 +110,12 @@ Komponenty w nagłówkach `###` odpowiadają podsystemom z `architecture.md`.
 - [ ] Zatrzask usterki + wymóg interwencji człowieka (jak w symulacji), zapis `safety_event`
 - [~] Walidacja komend po stronie serwera przed persystencją (`SafetyGuardianService` — weto/allow)
 - [x] 🐛 FIX: `SafetyGuardianService` wetował każdą komendę przez nieprzetłumaczalne zapytanie EF (`GetStaleSensorsAsync`, `DateTimeOffset <`). Porównanie dat przeniesione do pamięci; zweryfikowane e2e (`_verdict: allowed:true`).
-- [ ] 🐛 BUG (do naprawy): `GetLatestSensorReadingAsync` filtruje `sensorIds.Contains(e.Payload)` — porównuje ID czujnika z całym JSON-em payloadu, więc nigdy nie trafi. Reguły freeze/overheat de facto nie działają. Wyciągnąć `sensor` z payloadu przed porównaniem.
+- [x] 🐛 FIX: `GetLatestSensorReadingAsync` porównywał ID czujnika z całym JSON-em payloadu (`sensorIds.Contains(e.Payload)`) → reguły freeze/overheat nigdy nie odpalały. Teraz skanuje ostatnie odczyty od najnowszych i dopasowuje `payload.sensor` w pamięci (SQLite/EF nie tłumaczy tego zapytania). Build zielony.
 
 ### Łączność Edge ↔ Server (telemetria)
 - [x] Publisher REST + wzorzec outbox (watermark) na krawędzi: `run.py --publish`, transport wymienialny (`sync/transport.py`)
 - [x] Bufor offline + retry na krawędzi: watermark stoi przy błędzie, ponawia; pętla sterowania działa niezależnie
-- [ ] Przenieś publikację poza wątek pętli sterowania (na sprzęcie wolny/niedostępny serwer nie może zablokować sterowania)
+- [x] Przenieś publikację poza wątek pętli sterowania (`BackgroundPublisher` — osobny wątek + osobne połączenie SQLite; zweryfikowane: martwy serwer → 0 wysłanych, wszystko zbuforowane, pętla dokończona)
 - [ ] Postaw broker MQTT (Mosquitto) — lokalnie w sieci szklarni
 - [ ] Zaimplementuj `MqttTransport` (`paho-mqtt`) — ten sam publisher, tolerancja przerywanej łączności
 - [ ] Subskrybent MQTT na serwerze (`MQTTnet`) lejący do tej samej ścieżki persystencji co REST ingest
@@ -139,9 +144,11 @@ Komponenty w nagłówkach `###` odpowiadają podsystemom z `architecture.md`.
 > Uwaga: pojawia się **druga pętla** → potrzebny Arbiter (koordynacja konfliktów).
 
 ### Sensor Network Layer — rozbudowa czujników
+> Uwaga: temperatura/pH/EC/NPK gleby przychodzą już z czujnika RS485 w Fazie 1
+> (DEC-005). Tu zostaje głównie **środowisko powietrza** i wykrywanie awarii.
 - [ ] Dodaj czujnik temperatury/wilgotności powietrza (np. DHT22 / SHT31 przez I2C)
-- [ ] Dodaj czujnik temperatury gleby (np. DS18B20, 1-Wire)
 - [ ] (Opcjonalnie) czujnik CO₂ i natężenia światła
+- [ ] Wykorzystaj glebowe pH/EC/NPK (z Fazy 1) jako wejście dla Nutrient Management — wcześniej niż zakładała roadmapa
 - [ ] Wykrywanie dryfu/awarii czujnika: sanity-check zakresu, wiek próbki, flaga jakości
 
 ### Climate Control System — druga pętla (chłodzenie ≥ grzanie)

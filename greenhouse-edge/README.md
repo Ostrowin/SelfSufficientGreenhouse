@@ -10,8 +10,10 @@ See `../architecture.md` for how this maps to the full system (this is the
 
 ## Requirements
 
-Python 3.11+ (matches Raspberry Pi OS Bookworm). No third-party packages —
-standard library only.
+Python 3.11+ (matches Raspberry Pi OS Bookworm). The simulation and tests are
+**standard library only** — no `pip install`, no venv. The real RS485 soil probe
+(DEC-005) adds `pyserial` + `minimalmodbus` later; that dependency lands only
+when the hardware does. Everything below runs today without it.
 
 ## Run it
 
@@ -54,10 +56,14 @@ later) behind `sync/transport.py`.
 Verified end-to-end: a 7-day sim publishing to a live server delivered all 4073
 events; the server's `/summary` count matched the local Twin exactly.
 
+Publishing runs on a **background thread** (`BackgroundPublisher`), decoupled
+from the control loop: a slow or unreachable server can never stall sensing,
+deciding, or acting. The loop and the publisher use separate SQLite connections
+to the same WAL-mode Twin.
+
 > On Windows, `localhost` resolves to IPv6 `::1` first; if the server is down,
 > a connect attempt waits for the full timeout instead of refusing fast. Use a
-> `127.0.0.1` URL to force IPv4. On real hardware, publishing should move off
-> the control-loop thread so a slow/unreachable server can never stall control.
+> `127.0.0.1` URL to force IPv4.
 
 ## Layout
 
@@ -66,7 +72,7 @@ config.json              tunables: thresholds, safety limits, tick length, serve
 run.py                   entrypoint — wires everything, runs the sim, optional --publish
 report.py                reads the Twin and prints a summary
 greenhouse/
-  devices/   sensor.py   Sensor interface + SimMoistureSensor   (Device Gateway, read)
+  devices/   sensor.py   Sensor interface + SimMoistureSensor + ModbusSoilSensor (Device Gateway, read)
              actuator.py Actuator interface + SimValve          (Device Gateway, write)
   sim/       soil_model.py   fake moisture physics (the test world)
   control/   rule.py     threshold-hysteresis irrigation policy
@@ -76,7 +82,7 @@ greenhouse/
              event_log.py  append-only SQLite store + publish watermark (outbox)
   sync/      transport.py  Transport interface + RestTransport
              publisher.py  TwinPublisher — outbox shipping to the server
-tests/       test_safety.py · test_publisher.py
+tests/       test_safety.py · test_publisher.py · test_sensor.py
 ```
 
 ## What this is NOT yet (deferred by design)

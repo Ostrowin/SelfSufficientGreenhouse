@@ -1,20 +1,22 @@
+@inject IStringLocalizer<SharedResource> L
+
 @* Dependency-free SVG sparkline (plan §W2 — "keep it simple", no chart lib). *@
 @if (Values.Count < 2)
 {
-    <div class="spark-empty">Za mało danych do wykresu.</div>
+    <div class="spark-empty">@L["Spark.NotEnoughData"]</div>
 }
 else
 {
     <svg class="spark" viewBox="0 0 @W @H" preserveAspectRatio="none" role="img"
-         aria-label="Wykres @Label">
+         aria-label="@L["Spark.AriaLabel", Label]">
         <polyline points="@Points" fill="none" stroke="var(--accent)" stroke-width="1.5"
                   stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" />
         <circle cx="@LastX" cy="@LastY" r="2.5" fill="var(--accent)" />
     </svg>
     <div class="spark-legend">
-        <span>min @Fmt(_min)</span>
-        <span class="spark-last">teraz @Fmt(Values[^1])</span>
-        <span>max @Fmt(_max)</span>
+        <span>@L["Spark.Min"] @Fmt(_min)</span>
+        <span class="spark-last">@L["Spark.Now"] @Fmt(Values[^1])</span>
+        <span>@L["Spark.Max"] @Fmt(_max)</span>
     </div>
 }
 

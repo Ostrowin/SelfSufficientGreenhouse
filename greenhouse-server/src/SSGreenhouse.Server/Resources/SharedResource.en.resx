@@ -1,0 +1,184 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+
+  <data name="Error.Unhandled" xml:space="preserve"><value>An unhandled error has occurred.</value></data>
+  <data name="Error.Reload" xml:space="preserve"><value>Reload</value></data>
+  <data name="Nav.Dashboard" xml:space="preserve"><value>Dashboard</value></data>
+  <data name="Nav.Cultivation" xml:space="preserve"><value>Cultivation</value></data>
+  <data name="Nav.Profiles" xml:space="preserve"><value>Profiles</value></data>
+  <data name="Nav.Sensors" xml:space="preserve"><value>Sensors</value></data>
+  <data name="Nav.Alerts" xml:space="preserve"><value>Alerts</value></data>
+  <data name="Nav.Api" xml:space="preserve"><value>API</value></data>
+  <data name="Nav.SwitchLanguage" xml:space="preserve"><value>Change language</value></data>
+
+  <data name="Common.Refresh" xml:space="preserve"><value>Refresh</value></data>
+  <data name="Common.Refreshing" xml:space="preserve"><value>Refreshing…</value></data>
+  <data name="Common.Loading" xml:space="preserve"><value>Loading…</value></data>
+  <data name="Common.UpdatedAgo" xml:space="preserve"><value>updated {0} ago</value></data>
+  <data name="Common.ReadOnlyNote" xml:space="preserve"><value>Read-only.</value></data>
+
+  <data name="Time.Seconds" xml:space="preserve"><value>{0} s</value></data>
+  <data name="Time.Minutes" xml:space="preserve"><value>{0} min</value></data>
+  <data name="Time.Hours" xml:space="preserve"><value>{0} h</value></data>
+  <data name="Time.Days" xml:space="preserve"><value>{0} d</value></data>
+  <data name="Time.Ago" xml:space="preserve"><value>{0} ago</value></data>
+  <data name="Time.JustNow" xml:space="preserve"><value>just now</value></data>
+
+  <data name="Conn.Online" xml:space="preserve"><value>Online</value></data>
+  <data name="Conn.Offline" xml:space="preserve"><value>Offline</value></data>
+  <data name="Conn.EdgeQuiet" xml:space="preserve"><value>Edge silent</value></data>
+  <data name="Conn.NoServerConnection" xml:space="preserve"><value>No connection to the server.</value></data>
+  <data name="Conn.Timeout" xml:space="preserve"><value>The server did not respond in time (timeout).</value></data>
+  <data name="Conn.TooltipLastSignal" xml:space="preserve"><value>Server OK. Last signal from the edge: {0} ago.</value></data>
+  <data name="Conn.TooltipNoEvents" xml:space="preserve"><value>Server OK. No events from the edge.</value></data>
+  <data name="Conn.RefreshFailed" xml:space="preserve"><value>Could not refresh status.</value></data>
+
+  <data name="Api.EmptyResponse" xml:space="preserve"><value>Empty response from the server.</value></data>
+  <data name="Api.UnreadableResponse" xml:space="preserve"><value>Invalid server response (the data could not be read).</value></data>
+  <data name="Api.ServerError" xml:space="preserve"><value>Server error ({0} {1}).</value></data>
+
+  <data name="Home.Title" xml:space="preserve"><value>Dashboard</value></data>
+  <data name="Home.Lead" xml:space="preserve"><value>The greenhouse at a glance. Reads the Digital Twin (read-only) — control stays on the edge (DEC-004).</value></data>
+  <data name="Home.EdgeSilentBanner" xml:space="preserve"><value>The edge has been silent for {0}. The server is up but is receiving no events from the Pi.</value></data>
+  <data name="Home.ServerErrorBanner" xml:space="preserve"><value>{0} The data shown may be out of date.</value></data>
+  <data name="Home.LoadingSystem" xml:space="preserve"><value>Loading system status…</value></data>
+  <data name="Home.LoadingCultivation" xml:space="preserve"><value>Loading cultivation…</value></data>
+  <data name="Home.RefreshFailed" xml:space="preserve"><value>Could not refresh the data.</value></data>
+  <data name="Home.CultivationHeading" xml:space="preserve"><value>Cultivation — {0}</value></data>
+  <data name="Home.SummaryError" xml:space="preserve"><value>Could not load the cultivation status: {0}</value></data>
+
+  <data name="Stat.TotalEvents" xml:space="preserve"><value>Events (total)</value></data>
+  <data name="Stat.LastEventAgo" xml:space="preserve"><value>last one {0} ago</value></data>
+  <data name="Stat.NoEvents" xml:space="preserve"><value>no events</value></data>
+  <data name="Stat.HealthySensors" xml:space="preserve"><value>Healthy sensors</value></data>
+  <data name="Stat.AllOk" xml:space="preserve"><value>all OK</value></data>
+  <data name="Stat.StaleCount" xml:space="preserve"><value>{0} stale</value></data>
+  <data name="Stat.UnhealthyCount" xml:space="preserve"><value>{0} unhealthy</value></data>
+  <data name="Stat.ActiveProfiles" xml:space="preserve"><value>Active profiles</value></data>
+  <data name="Stat.SafetyRules" xml:space="preserve"><value>Safety rules</value></data>
+  <data name="Stat.CultivationEvents" xml:space="preserve"><value>Cultivation events</value></data>
+  <data name="Stat.LatestMoisture" xml:space="preserve"><value>Moisture (latest)</value></data>
+  <data name="Stat.NoMoistureReading" xml:space="preserve"><value>no moisture reading</value></data>
+  <data name="Stat.MoistureAt" xml:space="preserve"><value>at {0}</value></data>
+  <data name="Stat.SafetyEvents" xml:space="preserve"><value>Safety events</value></data>
+
+  <data name="Twin.Lead" xml:space="preserve"><value>Digital Twin timeline and metric trends. Read-only.</value></data>
+  <data name="Twin.MetricTrend" xml:space="preserve"><value>Metric trend</value></data>
+  <data name="Twin.ChartNote" xml:space="preserve"><value>Series derived from /events (aggregated client-side). A time-series endpoint would be better — see plan §7.2.</value></data>
+  <data name="Twin.EventTimeline" xml:space="preserve"><value>Event timeline</value></data>
+  <data name="Twin.AllTypes" xml:space="preserve"><value>all types</value></data>
+  <data name="Twin.NoEvents" xml:space="preserve"><value>No events.</value></data>
+  <data name="Twin.ShowMore" xml:space="preserve"><value>Show more</value></data>
+
+  <data name="Profiles.Title" xml:space="preserve"><value>Crop profiles</value></data>
+  <data name="Profiles.Lead" xml:space="preserve"><value>Recipes per plant — the user picks a ready profile instead of typing thresholds. Read-only.</value></data>
+  <data name="Profiles.Crop" xml:space="preserve"><value>Crop</value></data>
+  <data name="Profiles.Goal" xml:space="preserve"><value>Goal</value></data>
+  <data name="Profiles.AllGoals" xml:space="preserve"><value>all</value></data>
+  <data name="Profiles.Inactive" xml:space="preserve"><value>inactive</value></data>
+  <data name="Profiles.VersionHistory" xml:space="preserve"><value>Version history — {0}</value></data>
+  <data name="Profiles.ColVersion" xml:space="preserve"><value>Version</value></data>
+  <data name="Profiles.ColGoal" xml:space="preserve"><value>Goal</value></data>
+  <data name="Profiles.ColActive" xml:space="preserve"><value>Active</value></data>
+  <data name="Profiles.ColUpdatedBy" xml:space="preserve"><value>Updated by</value></data>
+  <data name="Profiles.ColUpdatedAt" xml:space="preserve"><value>Updated at</value></data>
+  <data name="Profiles.StrategiesNote" xml:space="preserve"><value>Strategies (irrigation/climate/lighting as JSON) are not part of the profile summary — a detail view needs an API extension (plan §7.6).</value></data>
+  <data name="Profiles.EmptyForCrop" xml:space="preserve"><value>No profiles for crop {0}.</value></data>
+  <data name="Profiles.EmptyForCropAndGoal" xml:space="preserve"><value>No profiles for crop {0} with goal {1}.</value></data>
+
+  <data name="Goal.yield" xml:space="preserve"><value>Maximum yield</value></data>
+  <data name="Goal.flavor" xml:space="preserve"><value>Flavor</value></data>
+  <data name="Goal.water_efficiency" xml:space="preserve"><value>Water efficiency</value></data>
+  <data name="Goal.energy_efficiency" xml:space="preserve"><value>Energy efficiency</value></data>
+  <data name="Goal.organic" xml:space="preserve"><value>Organic</value></data>
+
+  <data name="Sensors.Heading" xml:space="preserve"><value>Sensors — {0}</value></data>
+  <data name="Sensors.Lead" xml:space="preserve"><value>Is the hardware alive and calibrated. Read-only.</value></data>
+  <data name="Sensors.StaleUnknownBanner" xml:space="preserve"><value>Could not check which sensors are silent ({0}). Below it is unknown whether the sensors are current — do not read this as “all OK”.</value></data>
+  <data name="Sensors.Count" xml:space="preserve"><value>{0} sensors</value></data>
+  <data name="Sensors.StaleCount" xml:space="preserve"><value>{0} stale</value></data>
+  <data name="Sensors.StaleUnknown" xml:space="preserve"><value>stale: unknown</value></data>
+  <data name="Sensors.UnhealthyCount" xml:space="preserve"><value>{0} unhealthy</value></data>
+  <data name="Sensors.Empty" xml:space="preserve"><value>No sensors in this cultivation.</value></data>
+  <data name="Sensors.Range" xml:space="preserve"><value>Range</value></data>
+  <data name="Sensors.LastReading" xml:space="preserve"><value>Last reading</value></data>
+  <data name="Sensors.Calibration" xml:space="preserve"><value>Calibration</value></data>
+
+  <data name="Health.Ok" xml:space="preserve"><value>OK</value></data>
+  <data name="Health.Stale" xml:space="preserve"><value>stale</value></data>
+  <data name="Health.Unhealthy" xml:space="preserve"><value>unhealthy</value></data>
+  <data name="Health.Unknown" xml:space="preserve"><value>no data</value></data>
+
+  <data name="Alerts.Title" xml:space="preserve"><value>Alerts and safety</value></data>
+  <data name="Alerts.Lead" xml:space="preserve"><value>Problems visible the moment you arrive. Read-only.</value></data>
+  <data name="Alerts.RecentSafetyEvents" xml:space="preserve"><value>Recent safety events</value></data>
+  <data name="Alerts.AllClear" xml:space="preserve"><value>No safety events — the Guardian has vetoed nothing.</value></data>
+  <data name="Alerts.EventsError" xml:space="preserve"><value>Could not load safety events: {0}</value></data>
+  <data name="Alerts.ActiveRules" xml:space="preserve"><value>Active Guardian rules</value></data>
+  <data name="Alerts.RulesError" xml:space="preserve"><value>Could not load safety rules: {0}</value></data>
+  <data name="Alerts.NoRules" xml:space="preserve"><value>No active rules.</value></data>
+  <data name="Alerts.RuleMeta" xml:space="preserve"><value>{0} · {1} · action: {2}</value></data>
+
+  <data name="EventType.sensor_reading" xml:space="preserve"><value>Reading</value></data>
+  <data name="EventType.command" xml:space="preserve"><value>Command</value></data>
+  <data name="EventType.command_result" xml:space="preserve"><value>Command result</value></data>
+  <data name="EventType.decision" xml:space="preserve"><value>Decision</value></data>
+  <data name="EventType.safety_event" xml:space="preserve"><value>Safety</value></data>
+  <data name="EventType.cultivation_started" xml:space="preserve"><value>Cultivation started</value></data>
+
+  <data name="Spark.NotEnoughData" xml:space="preserve"><value>Not enough data to draw a chart.</value></data>
+  <data name="Spark.Min" xml:space="preserve"><value>min</value></data>
+  <data name="Spark.Now" xml:space="preserve"><value>now</value></data>
+  <data name="Spark.Max" xml:space="preserve"><value>max</value></data>
+  <data name="Spark.AriaLabel" xml:space="preserve"><value>Chart {0}</value></data>
+</root>

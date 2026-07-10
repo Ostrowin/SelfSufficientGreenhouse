@@ -2,24 +2,23 @@
 @implements IDisposable
 @inject GreenhouseApiClient Api
 @inject IConfiguration Config
+@inject ILogger<Home> Logger
+@inject IStringLocalizer<SharedResource> L
 
-<PageTitle>SSGreenhouse — Dashboard</PageTitle>
+<PageTitle>SSGreenhouse — @L["Home.Title"]</PageTitle>
 
 <div class="page-head">
     <div>
-        <h1>Dashboard</h1>
-        <p class="lead">
-            Stan szklarni jednym rzutem oka. Odczyt Cyfrowego Bliźniaka (read-only) —
-            sterowanie zostaje na krawędzi (DEC-004).
-        </p>
+        <h1>@L["Home.Title"]</h1>
+        <p class="lead">@L["Home.Lead"]</p>
     </div>
     <div class="refresh">
         <button class="btn" @onclick="RefreshNowAsync" disabled="@_loading">
-            @(_loading ? "Odświeżam…" : "Odśwież")
+            @(_loading ? L["Common.Refreshing"] : L["Common.Refresh"])
         </button>
         @if (_lastUpdated is { } t)
         {
-            <span class="refresh-ts">zaktualizowano @Humanize(DateTimeOffset.UtcNow - t) temu</span>
+            <span class="refresh-ts">@L["Common.UpdatedAgo", TimeFormat.Duration(DateTimeOffset.UtcNow - t, L)]</span>
         }
     </div>
 </div>
@@ -27,54 +26,54 @@
 @if (!_serverReachable && _error is not null)
 {
     <div class="banner banner--bad">
-        ⚠️ @_error Pokazane dane mogą być nieaktualne.
+        ⚠️ @L["Home.ServerErrorBanner", _error]
     </div>
 }
 else if (EdgeStale)
 {
     <div class="banner banner--warn">
-        🔌 Krawędź milczy od @Humanize(EdgeSilence!.Value). Serwer działa, ale nie dostaje zdarzeń z Pi.
+        🔌 @L["Home.EdgeSilentBanner", TimeFormat.Duration(EdgeSilence!.Value, L)]
     </div>
 }
 
 @if (_health is null && _loading)
 {
-    <p class="muted">Ładowanie stanu systemu…</p>
+    <p class="muted">@L["Home.LoadingSystem"]</p>
 }
 else if (_health is not null)
 {
     <section class="stat-grid">
-        <StatCard Label="Zdarzenia (łącznie)"
+        <StatCard Label="@L["Stat.TotalEvents"]"
                   Value="@($"{_health.Database?.TotalEvents ?? 0}")"
                   Hint="@LastEventHint" />
-        <StatCard Label="Czujniki zdrowe"
+        <StatCard Label="@L["Stat.HealthySensors"]"
                   Value="@($"{_health.Sensors?.Healthy ?? 0} / {_health.Sensors?.Registered ?? 0}")"
                   Tone="@SensorTone"
                   Hint="@SensorHint" />
-        <StatCard Label="Profile aktywne"
+        <StatCard Label="@L["Stat.ActiveProfiles"]"
                   Value="@($"{_health.Profiles?.Active ?? 0}")" />
-        <StatCard Label="Reguły bezpieczeństwa"
+        <StatCard Label="@L["Stat.SafetyRules"]"
                   Value="@($"{_health.Safety?.ActiveRules ?? 0}")"
                   Tone="StatCard.StatTone.Good" />
     </section>
 }
 
-<h2 class="section-title">Uprawa — @_cultivationId</h2>
+<h2 class="section-title">@L["Home.CultivationHeading", _cultivationId]</h2>
 
 @if (_summaryError is not null)
 {
-    <div class="card muted">Nie udało się pobrać stanu uprawy: @_summaryError</div>
+    <div class="card muted">@L["Home.SummaryError", _summaryError]</div>
 }
 else if (_summary is not null)
 {
     <section class="stat-grid">
-        <StatCard Label="Zdarzenia uprawy"
+        <StatCard Label="@L["Stat.CultivationEvents"]"
                   Value="@($"{_summary.TotalEvents}")"
                   Hint="@CountsHint" />
-        <StatCard Label="Wilgotność (ostatnia)"
+        <StatCard Label="@L["Stat.LatestMoisture"]"
                   Value="@MoistureValue"
                   Hint="@MoistureHint" />
-        <StatCard Label="Zdarzenia bezpieczeństwa"
+        <StatCard Label="@L["Stat.SafetyEvents"]"
                   Value="@($"{_summary.SafetyEvents}")"
                   Tone="@(_summary.SafetyEvents > 0 ? StatCard.StatTone.Bad : StatCard.StatTone.Good)"
                   Hint="@(_summary.LastSafetyReason)" />
@@ -82,7 +81,7 @@ else if (_summary is not null)
 }
 else if (_loading)
 {
-    <p class="muted">Ładowanie uprawy…</p>
+    <p class="muted">@L["Home.LoadingCultivation"]</p>
 }
 
 @code {
@@ -114,7 +113,20 @@ else if (_loading)
         {
             while (await timer.WaitForNextTickAsync(ct))
             {
-                await RefreshAsync(ct);
+                // A single failed tick must not stop auto-refresh: a frozen dashboard that
+                // still looks live is worse than one that says it is stale.
+                try
+                {
+                    await RefreshAsync(ct);
+                }
+                catch (Exception ex)
+                {
+                    Logger.LogError(ex, "Dashboard auto-refresh failed");
+                    _serverReachable = false;
+                    _error = L["Home.RefreshFailed"];
+                    _loading = false;
+                }
+
                 await InvokeAsync(StateHasChanged);
             }
         }
@@ -165,7 +177,7 @@ else if (_loading)
     private bool EdgeStale => _serverReachable && EdgeSilence is { } s && s > EdgeStaleAfter;
 
     private string? LastEventHint =>
-        EdgeSilence is { } s ? $"ostatnie {Humanize(s)} temu" : "brak zdarzeń";
+        EdgeSilence is { } s ? L["Stat.LastEventAgo", TimeFormat.Duration(s, L)] : L["Stat.NoEvents"];
 
     private StatCard.StatTone SensorTone
     {
@@ -186,9 +198,9 @@ else if (_loading)
             var s = _health?.Sensors;
             if (s is null) return null;
             var parts = new List<string>();
-            if (s.Stale > 0) parts.Add($"{s.Stale} stale");
-            if (s.Unhealthy > 0) parts.Add($"{s.Unhealthy} niesprawne");
-            return parts.Count > 0 ? string.Join(", ", parts) : "wszystkie OK";
+            if (s.Stale > 0) parts.Add(L["Stat.StaleCount", s.Stale]);
+            if (s.Unhealthy > 0) parts.Add(L["Stat.UnhealthyCount", s.Unhealthy]);
+            return parts.Count > 0 ? string.Join(", ", parts) : L["Stat.AllOk"];
         }
     }
 
@@ -197,19 +209,13 @@ else if (_loading)
 
     private string? MoistureHint =>
         _summary?.LatestMoistureAt is { } at
-            ? $"o {at}"
-            : "brak odczytu wilgotności";
+            ? L["Stat.MoistureAt", at]
+            : L["Stat.NoMoistureReading"];
 
     private string? CountsHint =>
         _summary?.CountsByType is { Count: > 0 } c
             ? string.Join(", ", c.Select(kv => $"{kv.Key}: {kv.Value}"))
             : null;
-
-    private static string Humanize(TimeSpan s) =>
-        s.TotalSeconds < 60 ? $"{(int)s.TotalSeconds} s"
-        : s.TotalMinutes < 60 ? $"{(int)s.TotalMinutes} min"
-        : s.TotalHours < 24 ? $"{(int)s.TotalHours} h"
-        : $"{(int)s.TotalDays} dni";
 
     public void Dispose()
     {

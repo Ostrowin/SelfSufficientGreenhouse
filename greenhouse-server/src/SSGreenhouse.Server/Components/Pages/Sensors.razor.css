@@ -24,9 +24,10 @@
     box-shadow: var(--shadow);
 }
 
-.sensor--good { border-left-color: var(--good); }
-.sensor--warn { border-left-color: var(--warn); }
-.sensor--bad  { border-left-color: var(--bad); }
+.sensor--good    { border-left-color: var(--good); }
+.sensor--warn    { border-left-color: var(--warn); }
+.sensor--bad     { border-left-color: var(--bad); }
+.sensor--unknown { border-left-color: var(--text-faint); }
 
 .sensor-top {
     display: flex;
@@ -53,9 +54,10 @@
     letter-spacing: 0.01em;
 }
 
-.badge--good { background: color-mix(in srgb, var(--good) 20%, transparent); color: #1f7a48; }
-.badge--warn { background: color-mix(in srgb, var(--warn) 22%, transparent); color: #7a5c00; }
-.badge--bad  { background: color-mix(in srgb, var(--bad) 18%, transparent); color: #a3201b; }
+.badge--good    { background: color-mix(in srgb, var(--good) 20%, transparent); color: #1f7a48; }
+.badge--warn    { background: color-mix(in srgb, var(--warn) 22%, transparent); color: #7a5c00; }
+.badge--bad     { background: color-mix(in srgb, var(--bad) 18%, transparent); color: #a3201b; }
+.badge--unknown { background: color-mix(in srgb, var(--text-faint) 20%, transparent); color: var(--text-muted); }
 
 @media (prefers-color-scheme: dark) {
     .badge--good { color: #7ee2ab; }

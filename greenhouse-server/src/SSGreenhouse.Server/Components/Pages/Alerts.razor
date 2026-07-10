@@ -1,29 +1,30 @@
 @page "/alerty"
 @inject GreenhouseApiClient Api
 @inject IConfiguration Config
+@inject IStringLocalizer<SharedResource> L
 
-<PageTitle>SSGreenhouse — Alerty</PageTitle>
+<PageTitle>SSGreenhouse — @L["Nav.Alerts"]</PageTitle>
 
 <div class="page-head">
     <div>
-        <h1>Alerty i bezpieczeństwo</h1>
-        <p class="lead">Problem widoczny od razu po wejściu. Read-only.</p>
+        <h1>@L["Alerts.Title"]</h1>
+        <p class="lead">@L["Alerts.Lead"]</p>
     </div>
     <button class="btn" @onclick="LoadAsync" disabled="@_loading">
-        @(_loading ? "Ładuję…" : "Odśwież")
+        @(_loading ? L["Common.Loading"] : L["Common.Refresh"])
     </button>
 </div>
 
-@if (_error is not null)
-{
-    <div class="banner banner--bad">⚠️ @_error</div>
-}
-
 <section class="card">
-    <h2>Ostatnie zdarzenia bezpieczeństwa</h2>
-    @if (_events.Count == 0 && !_loading)
+    <h2>@L["Alerts.RecentSafetyEvents"]</h2>
+    @if (_eventsError is not null)
     {
-        <p class="ok-note">✅ Brak zdarzeń bezpieczeństwa — Strażnik nic nie zawetował.</p>
+        @* Never show the reassuring "all clear" when we simply failed to load. *@
+        <div class="banner banner--bad">⚠️ @L["Alerts.EventsError", _eventsError]</div>
+    }
+    else if (_events.Count == 0 && !_loading)
+    {
+        <p class="ok-note">✅ @L["Alerts.AllClear"]</p>
     }
     else
     {
@@ -37,10 +38,14 @@
 </section>
 
 <section class="card">
-    <h2>Aktywne reguły Strażnika</h2>
-    @if (_rules.Count == 0 && !_loading)
+    <h2>@L["Alerts.ActiveRules"]</h2>
+    @if (_rulesError is not null)
     {
-        <p class="muted">Brak aktywnych reguł.</p>
+        <div class="banner banner--bad">⚠️ @L["Alerts.RulesError", _rulesError]</div>
+    }
+    else if (_rules.Count == 0 && !_loading)
+    {
+        <p class="muted">@L["Alerts.NoRules"]</p>
     }
     else
     {
@@ -53,7 +58,7 @@
                         <span class="badge badge--@SeverityTone(r.Severity)">@r.Severity</span>
                     </div>
                     <div class="rule-desc">@r.Description</div>
-                    <div class="rule-meta">@r.Domain · @r.RuleType · akcja: @r.ViolationAction</div>
+                    <div class="rule-meta">@L["Alerts.RuleMeta", r.Domain, r.RuleType, r.ViolationAction]</div>
                 </div>
             }
         </div>
@@ -65,7 +70,8 @@
     private List<EventView> _events = [];
     private List<SafetyRuleSummary> _rules = [];
     private bool _loading = true;
-    private string? _error;
+    private string? _eventsError;
+    private string? _rulesError;
 
     protected override async Task OnInitializedAsync()
     {
@@ -76,19 +82,32 @@
     private async Task LoadAsync()
     {
         _loading = true;
-        _error = null;
 
+        // Two independent calls, two independent errors. Collapsing them into one field
+        // hid the second failure behind the first.
         var events = await Api.GetEventsAsync(_cultivationId, "safety_event", 100);
         if (events.IsSuccess && events.Data is not null)
+        {
             _events = events.Data;
-        else if (events.ErrorMessage is not null)
-            _error = events.ErrorMessage;
+            _eventsError = null;
+        }
+        else
+        {
+            _events = [];
+            _eventsError = events.ErrorMessage;
+        }
 
         var rules = await Api.GetSafetyRulesAsync();
         if (rules.IsSuccess && rules.Data is not null)
+        {
             _rules = rules.Data;
-        else if (rules.ErrorMessage is not null)
-            _error ??= rules.ErrorMessage;
+            _rulesError = null;
+        }
+        else
+        {
+            _rules = [];
+            _rulesError = rules.ErrorMessage;
+        }
 
         _loading = false;
     }

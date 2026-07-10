@@ -1,11 +1,13 @@
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
+using Microsoft.AspNetCore.Localization;
 using Microsoft.EntityFrameworkCore;
 using Serilog;
 using SSGreenhouse.Server.Components;
 using SSGreenhouse.Server.Contracts;
 using SSGreenhouse.Server.Data;
 using SSGreenhouse.Server.Endpoints;
+using SSGreenhouse.Server.Localization;
 using SSGreenhouse.Server.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -44,6 +46,9 @@ builder.Services.AddOpenApi();
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
+// PL/EN localization. Neutral resources are Polish; English is a satellite (.en.resx).
+builder.Services.AddLocalization(options => options.ResourcesPath = "Resources");
+
 // Typed read-only API client for the dashboard. When co-hosted (the default) it must
 // call the server's OWN address whatever port Kestrel bound — hardcoding a port breaks
 // the dashboard under `dotnet run`/VS/prod when the port differs. So: use an explicit
@@ -59,6 +64,16 @@ builder.Services.AddHttpClient<SSGreenhouse.Server.Dashboard.GreenhouseApiClient
 });
 
 var app = builder.Build();
+
+// Culture must be resolved before anything renders. Cookie first (the switcher writes it),
+// then the browser's Accept-Language, then Polish.
+var supportedCultures = SupportedCultures.All;
+app.UseRequestLocalization(new RequestLocalizationOptions
+{
+    DefaultRequestCulture = new RequestCulture(SupportedCultures.Default),
+    SupportedCultures = supportedCultures,
+    SupportedUICultures = supportedCultures,
+});
 
 app.UseSerilogRequestLogging(options =>
 {
@@ -134,6 +149,24 @@ if (app.Environment.IsDevelopment())
     });
 }
 
+// Language switcher target. Must be a plain endpoint, not an interactive component:
+// writing the culture cookie needs an HttpContext, which a SignalR circuit does not have.
+app.MapGet("/culture/set", (string culture, string redirectUri, HttpContext http) =>
+{
+    if (!SupportedCultures.IsSupported(culture))
+        return Results.BadRequest();
+
+    http.Response.Cookies.Append(
+        CookieRequestCultureProvider.DefaultCookieName,
+        CookieRequestCultureProvider.MakeCookieValue(new RequestCulture(culture)),
+        new CookieOptions { Path = "/", IsEssential = true, MaxAge = TimeSpan.FromDays(365) });
+
+    // LocalRedirect refuses absolute URLs — no open-redirect via ?redirectUri=.
+    return Results.LocalRedirect(string.IsNullOrWhiteSpace(redirectUri) ? "/" : redirectUri);
+})
+.WithName("SetCulture")
+.ExcludeFromDescription();
+
 // Health check endpoint
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }))
    .WithName("Health Check")
@@ -176,3 +209,6 @@ static string ResolveSelfBaseUrl(IServiceProvider sp)
         .Replace("://[::]", "://localhost")
         .Replace("://*", "://localhost");
 }
+
+/// <summary>Exposed so integration tests can boot the real app via WebApplicationFactory.</summary>
+public partial class Program;

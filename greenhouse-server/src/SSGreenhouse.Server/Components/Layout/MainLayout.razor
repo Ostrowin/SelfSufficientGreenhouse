@@ -1,17 +1,20 @@
 @inherits LayoutComponentBase
+@inject IStringLocalizer<SharedResource> L
 
+@* Routes stay Polish on purpose — localizing URLs is a separate concern. *@
 <div class="page">
     <header class="topbar">
         <a class="brand" href="/">🌱 SSGreenhouse</a>
         <nav class="nav">
-            <NavLink class="nav-link" href="/" Match="NavLinkMatch.All">Dashboard</NavLink>
-            <NavLink class="nav-link" href="/uprawa">Uprawa</NavLink>
-            <NavLink class="nav-link" href="/profile">Profile</NavLink>
-            <NavLink class="nav-link" href="/czujniki">Czujniki</NavLink>
-            <NavLink class="nav-link" href="/alerty">Alerty</NavLink>
-            <a class="nav-link" href="/swagger" target="_blank" rel="noopener">API</a>
+            <NavLink class="nav-link" href="/" Match="NavLinkMatch.All">@L["Nav.Dashboard"]</NavLink>
+            <NavLink class="nav-link" href="/uprawa">@L["Nav.Cultivation"]</NavLink>
+            <NavLink class="nav-link" href="/profile">@L["Nav.Profiles"]</NavLink>
+            <NavLink class="nav-link" href="/czujniki">@L["Nav.Sensors"]</NavLink>
+            <NavLink class="nav-link" href="/alerty">@L["Nav.Alerts"]</NavLink>
+            <a class="nav-link" href="/swagger" target="_blank" rel="noopener">@L["Nav.Api"]</a>
         </nav>
         <div class="topbar-spacer"></div>
+        <CultureSwitcher />
         <ConnectionStatus />
     </header>
 
@@ -21,7 +24,7 @@
 </div>
 
 <div id="blazor-error-ui" data-nosnippet>
-    An unhandled error has occurred.
-    <a href="." class="reload">Reload</a>
+    @L["Error.Unhandled"]
+    <a href="." class="reload">@L["Error.Reload"]</a>
     <span class="dismiss">🗙</span>
 </div>

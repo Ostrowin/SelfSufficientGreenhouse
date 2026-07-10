@@ -318,7 +318,7 @@ Cel: dashboard wysyła cel/komendę wysokiego poziomu.
 - [x] DI + klient odczytu API + konfigurowalny URL (typowany `GreenhouseApiClient` przez `HttpClient`, base URL z `Dashboard:ApiBaseUrl`; seam gotowy pod WASM — reużywa DTO serwera)
 - [~] Layout + nawigacja + motyw + responsywność (topbar + nav + wskaźnik; topbar zawija się <640px, `conn-label` chowany na telefonie; motyw ciemny do zrobienia w cross-cutting)
 - [x] Wskaźnik połączenia z `/api/health/status` (komponent `ConnectionStatus`, polling co 10 s: Online / Edge cichy / Offline; zweryfikowane — „Online" na seedzie)
-- [x] Jednolita obsługa błędów + stan „brak połączenia" (`ApiResponse<T>`: sukces / błąd serwera z parsem `ApiError` / `NoConnection`)
+- [x] Jednolita obsługa błędów + stan „brak połączenia" (`ApiResponse<T>`: sukces / błąd serwera z parsem `ApiError` / `NoConnection`). **Domknięte po audycie** — załatane trzy dziury: (1) `JsonException`/`NotSupportedException` na odpowiedzi 200 uciekał jako nieobsłużony wyjątek → 500 na prerenderze (to zabijało `/profile`); (2) awaria `/api/sensors/stale` malowała wszystkie czujniki na „OK" — teraz stan „brak danych" + baner; (3) wyjątek w pętli auto-odświeżania zabijał ją na stałe (dashboard zamarzał, wskaźnik dalej świecił „Online"). Zasada: **awaria nigdy nie udaje dobrej wiadomości.**
 
 ### W1 — Dashboard
 - [x] Karty statusu systemu (`/api/health/status` → `StatCard`: zdarzenia, czujniki zdrowe/stale, profile, reguły; zweryfikowane na seedzie 66/3-3/1/1)
@@ -366,11 +366,18 @@ Cel: dashboard wysyła cel/komendę wysokiego poziomu.
 - [ ] (Serwer) endpoint komend serwer→edge + ścieżka do krawędzi
 - [ ] UI wysyłki komendy + prezentacja werdyktu Guardiana
 - [ ] Jasny komunikat „edge ma ostatnie słowo" (DEC-004)
+- [ ] **Auth wchodzi tutaj** (DEC-007, §13) — komendy dostępne tylko dla zalogowanego użytkownika. To jest termin, w którym logowanie przestaje być kosmetyką.
 
 ### Cross-cutting
-- [ ] Auth przed wystawieniem poza LAN
-- [ ] Testy komponentów (bUnit) + kontraktu klienta API
-- [ ] Lokalizacja PL/EN + motyw + dostępność
+- [ ] **Auth — świadomie odłożony (DEC-007, patrz §13).** Zakres docelowy: proste logowanie (login + hasło, jedno konto, bez ról, bez ASP.NET Identity). Wpina się razem z **W-control**, nie wcześniej.
+- [ ] Ingest z krawędzi (`POST /api/telemetry/events`) zostaje **otwarty** na etapie dev — do rewizji przy wyzwalaczach z §13
+- [ ] (Przy auth) rozbicie `GreenhouseApiClient` na `IGreenhouseApi` + `DirectGreenhouseApi` — bez tego auto-odświeżanie dostanie 401 po starcie obwodu SignalR (§13)
+- [ ] (Przy auth) strona logowania jako **statyczny SSR** — `SignInAsync` wymaga `HttpContext`, a `<Routes>` ma globalny `@rendermode="InteractiveServer"`
+- [ ] (Przy auth) rozdzielić publiczny `/health` (liveness) od `/api/health/status` (wycieka liczbę zdarzeń/czujników/reguł)
+- [x] Testy komponentów (bUnit) + kontraktu klienta API — projekt `greenhouse-server/tests/SSGreenhouse.Server.Tests` (xUnit + bUnit 2 + `WebApplicationFactory`), **53 testy, zielone**. Zakres: kontrakt klienta na realnych kształtach JSON, mapowanie błędów (404/502/offline/timeout), budowanie URL-i, renderery `EventRow` per typ zdarzenia, stany `ConnectionStatus`, `StatCard`, `Sparkline`, oraz test hosta (marker `@rendermode`, routing `/api/*` vs `/`). Każdy test regresyjny zweryfikowany **mutacją** — potwierdzone, że pada przy przywróceniu błędu.
+- [x] **Lokalizacja PL/EN** — `IStringLocalizer` + `Resources/SharedResource.resx` (neutralny = PL) i `.en.resx`; `UseRequestLocalization` (ciasteczko → `Accept-Language` → PL); przełącznik PL/EN w topbarze przez endpoint `GET /culture/set` (statyczny, bo ciasteczko wymaga `HttpContext`; `LocalRedirect` blokuje open-redirect). `<html lang>` śledzi kulturę — **przy okazji naprawiony błąd a11y** (polska treść serwowana jako `lang="en"`). Zweryfikowane klikiem w obie strony + 12 testów (parzystość kluczy resx, zgodność placeholderów `{0}`, render satelity EN, endpoint kultury, `lang`).
+- [x] Motyw ciemny/jasny (tokeny CSS + `prefers-color-scheme`)
+- [ ] Audyt dostępności — odłożony świadomie. Znane usterki: wskaźnik połączenia na mobile komunikuje stan **samym kolorem** (`.conn-label` ukryty <720px); kontrast `--text-faint` niezmierzony; brak `role="alert"` na banerach i `aria-busy` na stanach ładowania.
 
 ---
 
@@ -426,3 +433,40 @@ Kolejność (keep it simple): najpierw encja `Greenhouse` + metadane rządka i A
 serwerze (zmiana ontologii — ryzyko schematu z Fazy 0), potem **mapa statusu** na
 istniejących danych, a bogaty edytor wizualny (wymiary/pozycje) dopiero na końcu.
 Wymiary na razie jako opcjonalne metadane — nic ich jeszcze nie automatyzuje.
+
+---
+
+## 13. DEC-007 — Auth odłożony do W-control
+
+**Decyzja.** Dashboard i ingest zostają **bez uwierzytelniania** na etapie developmentu.
+Auth wchodzi jako **proste logowanie (login + hasło, jedno konto, bez ról)** dopiero
+razem z **W-control** — czyli gdy dashboard zacznie wysyłać komendy do krawędzi.
+
+**Dlaczego nie teraz.** Dopóki dashboard tylko *czyta*, logowanie chroni głównie
+poufność liczby zdarzeń — znikoma wartość w LAN. Do Bliźniaka pisze dziś symulator
+na localhoście: nie ma sprzętu, prawdziwych danych ani ekspozycji na zewnątrz. Klucz
+API na ingest kosztowałby realnie (konfiguracja i rotacja na Pi, debugowanie 401),
+a chroniłby przed zagrożeniem, którego nie ma. Rozważany wcześniej wariant
+„najpierw zamknij ingest" został **odrzucony** jako przedwczesny.
+
+**Dlaczego akurat W-control.** Odczyt i wydawanie poleceń to nie to samo uprawnienie.
+W chwili, gdy UI może poruszyć zaworem, logowanie przestaje być kosmetyką i staje się
+granicą bezpieczeństwa sterowania. To jest naturalny, nieprzesuwalny termin.
+
+**Wyzwalacze, które unieważniają tę decyzję** (którykolwiek → auth staje się pilny):
+1. Serwer wystawiony poza LAN (port-forward, tunel, reverse proxy) — wtedy **także HTTPS**.
+2. Powstaje endpoint komend serwer→edge (§7.1) — czyli W-control.
+3. Prawdziwy sprzęt zaczyna zasilać dane, na których uczy się Faza 4 — skażenie
+   Bliźniaka fałszywymi zdarzeniami przestaje być teoretyczne.
+4. W sieci pojawiają się urządzenia/osoby, których nie kontrolujesz.
+
+**Dług techniczny do spłacenia razem z auth** (szczegóły w TODO §9, Cross-cutting):
+- `GreenhouseApiClient` woła serwer **sam po HTTP**. Po nałożeniu ciasteczkowego auth
+  prerender przejdzie (jest `HttpContext`), ale auto-odświeżanie po starcie obwodu
+  SignalR dostanie **401** — strona ładuje się dobrze i psuje po 10 s. Lekarstwo:
+  `IGreenhouseApi` + `DirectGreenhouseApi` (in-process) dla Interactive Server,
+  `HttpGreenhouseApi` (bearer) dla przyszłego WASM.
+- Strona logowania musi być **statycznym SSR** — `SignInAsync` potrzebuje `HttpContext`,
+  a `<Routes>` ma globalny `@rendermode="InteractiveServer"`.
+- ASP.NET Core Identity **odradzany** — ciągnie tabele i migracje, a projekt stoi
+  na `EnsureCreated()`. Wystarczy `PasswordHasher<T>` + ciasteczko.

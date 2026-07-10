@@ -1,0 +1,32 @@
+@using System.Globalization
+@inject NavigationManager Nav
+@inject IStringLocalizer<SharedResource> L
+
+@* Plain links, not @onclick: the culture cookie can only be written by a real HTTP
+   response. data-enhance-nav="false" forces a full reload so the circuit restarts
+   under the new culture instead of keeping the old one. *@
+@* NB: the loop variable must not be named `code` — `@code` is a Razor directive. *@
+<nav class="culture" aria-label="@L["Nav.SwitchLanguage"]">
+    @foreach (var culture in SupportedCultures.Codes)
+    {
+        var label = culture.ToUpperInvariant();
+        if (string.Equals(culture, CurrentCulture, StringComparison.OrdinalIgnoreCase))
+        {
+            <span class="culture-current" aria-current="true">@label</span>
+        }
+        else
+        {
+            <a class="culture-link" href="@SwitchUrl(culture)" data-enhance-nav="false" hreflang="@culture">@label</a>
+        }
+    }
+</nav>
+
+@code {
+    private string CurrentCulture => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+
+    private string SwitchUrl(string culture)
+    {
+        var returnTo = "/" + Nav.ToBaseRelativePath(Nav.Uri);
+        return $"/culture/set?culture={Uri.EscapeDataString(culture)}&redirectUri={Uri.EscapeDataString(returnTo)}";
+    }
+}

@@ -1,22 +1,20 @@
 @page "/profile"
 @inject GreenhouseApiClient Api
+@inject IStringLocalizer<SharedResource> L
 
-<PageTitle>SSGreenhouse — Profile</PageTitle>
+<PageTitle>SSGreenhouse — @L["Nav.Profiles"]</PageTitle>
 
 <div class="page-head">
     <div>
-        <h1>Profile uprawy</h1>
-        <p class="lead">
-            Receptury dla rośliny — użytkownik wybiera gotowy profil zamiast wpisywać progi.
-            Read-only.
-        </p>
+        <h1>@L["Profiles.Title"]</h1>
+        <p class="lead">@L["Profiles.Lead"]</p>
     </div>
 </div>
 
 <section class="card">
     <div class="filters">
         <label>
-            Roślina
+            @L["Profiles.Crop"]
             <select @bind="_crop" @bind:after="LoadAsync" class="select">
                 @foreach (var c in _crops)
                 {
@@ -25,12 +23,12 @@
             </select>
         </label>
         <label>
-            Cel
+            @L["Profiles.Goal"]
             <select @bind="_goal" @bind:after="LoadAsync" class="select">
-                <option value="">wszystkie</option>
-                @foreach (var g in _goals)
+                <option value="">@L["Profiles.AllGoals"]</option>
+                @foreach (var g in _goalKeys)
                 {
-                    <option value="@g.Key">@g.Value</option>
+                    <option value="@g">@GoalLabel(g)</option>
                 }
             </select>
         </label>
@@ -60,7 +58,7 @@ else
                     @p.Crop · @GoalLabel(p.OptimizationGoal)
                     @if (!p.IsActive)
                     {
-                        <span class="badge badge--muted">nieaktywny</span>
+                        <span class="badge badge--muted">@L["Profiles.Inactive"]</span>
                     }
                 </div>
             </button>
@@ -71,17 +69,23 @@ else
 @if (_selectedId is not null)
 {
     <section class="card">
-        <h2>Historia wersji — @_selectedId</h2>
+        <h2>@L["Profiles.VersionHistory", _selectedId]</h2>
         @if (_history.Count == 0)
         {
-            <p class="muted">Ładowanie…</p>
+            <p class="muted">@L["Common.Loading"]</p>
         }
         else
         {
             <div class="table-wrap">
                 <table class="versions">
                     <thead>
-                        <tr><th>Wersja</th><th>Cel</th><th>Aktywna</th><th>Autor zmiany</th><th>Zaktualizowano</th></tr>
+                        <tr>
+                            <th scope="col">@L["Profiles.ColVersion"]</th>
+                            <th scope="col">@L["Profiles.ColGoal"]</th>
+                            <th scope="col">@L["Profiles.ColActive"]</th>
+                            <th scope="col">@L["Profiles.ColUpdatedBy"]</th>
+                            <th scope="col">@L["Profiles.ColUpdatedAt"]</th>
+                        </tr>
                     </thead>
                     <tbody>
                         @foreach (var v in _history)
@@ -98,24 +102,16 @@ else
                 </table>
             </div>
         }
-        <p class="chart-note">
-            Strategie (nawadnianie/klimat/światło jako JSON) nie są w podsumowaniu profilu —
-            do widoku szczegółów potrzebne rozszerzenie API (plan §7.6).
-        </p>
+        <p class="chart-note">@L["Profiles.StrategiesNote"]</p>
     </section>
 }
 
 @code {
     private static readonly string[] _crops = ["tomato", "lettuce", "basil"];
 
-    private static readonly Dictionary<string, string> _goals = new()
-    {
-        ["yield"] = "Maksymalny plon",
-        ["flavor"] = "Smak",
-        ["water_efficiency"] = "Oszczędność wody",
-        ["energy_efficiency"] = "Oszczędność energii",
-        ["organic"] = "Organiczne",
-    };
+    // Wire values from twin-schema; display names come from the resources.
+    private static readonly string[] _goalKeys =
+        ["yield", "flavor", "water_efficiency", "energy_efficiency", "organic"];
 
     private string _crop = "tomato";
     private string _goal = "";
@@ -159,9 +155,15 @@ else
 
     private string EmptyMessage =>
         string.IsNullOrEmpty(_goal)
-            ? $"Brak profili dla rośliny {_crop}."
-            : $"Brak profili dla rośliny {_crop} i celu {GoalLabel(_goal)}.";
+            ? L["Profiles.EmptyForCrop", _crop]
+            : L["Profiles.EmptyForCropAndGoal", _crop, GoalLabel(_goal)];
 
-    private static string GoalLabel(string goal) => _goals.GetValueOrDefault(goal, goal);
+    /// <summary>Localized goal name; the raw wire value if we have no translation for it.</summary>
+    private string GoalLabel(string goal)
+    {
+        var resource = L[$"Goal.{goal}"];
+        return resource.ResourceNotFound ? goal : resource.Value;
+    }
+
     private static string? NullIfEmpty(string s) => string.IsNullOrWhiteSpace(s) ? null : s;
 }

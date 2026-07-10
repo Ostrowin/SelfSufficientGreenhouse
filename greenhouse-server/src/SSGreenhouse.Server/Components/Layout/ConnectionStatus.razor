@@ -1,5 +1,7 @@
 @implements IDisposable
 @inject GreenhouseApiClient Api
+@inject ILogger<ConnectionStatus> Logger
+@inject IStringLocalizer<SharedResource> L
 
 @* Persistent connection indicator (plan §W0): server reachability + edge liveness. *@
 <div class="conn @StateClass" title="@Tooltip" aria-live="polite">
@@ -32,7 +34,19 @@
         {
             while (await timer.WaitForNextTickAsync(ct))
             {
-                await RefreshAsync(ct);
+                // One bad tick must not kill the loop — otherwise the indicator freezes on
+                // its last value and keeps claiming "Online" forever.
+                try
+                {
+                    await RefreshAsync(ct);
+                }
+                catch (Exception ex)
+                {
+                    Logger.LogError(ex, "Connection status refresh failed");
+                    _serverReachable = false;
+                    _error = L["Conn.RefreshFailed"];
+                }
+
                 await InvokeAsync(StateHasChanged);
             }
         }
@@ -60,22 +74,16 @@
         : "conn--online";
 
     private string Label =>
-        !_serverReachable ? "Offline"
-        : EdgeStale ? "Edge cichy"
-        : "Online";
+        !_serverReachable ? L["Conn.Offline"]
+        : EdgeStale ? L["Conn.EdgeQuiet"]
+        : L["Conn.Online"];
 
     private string Tooltip =>
         !_serverReachable
-            ? _error ?? "Brak połączenia z serwerem."
+            ? _error ?? L["Conn.NoServerConnection"]
             : EdgeSilence is { } s
-                ? $"Serwer OK. Ostatni sygnał z krawędzi: {Humanize(s)} temu."
-                : "Serwer OK. Brak zdarzeń z krawędzi.";
-
-    private static string Humanize(TimeSpan s) =>
-        s.TotalSeconds < 60 ? $"{(int)s.TotalSeconds} s"
-        : s.TotalMinutes < 60 ? $"{(int)s.TotalMinutes} min"
-        : s.TotalHours < 24 ? $"{(int)s.TotalHours} h"
-        : $"{(int)s.TotalDays} dni";
+                ? L["Conn.TooltipLastSignal", TimeFormat.Duration(s, L)]
+                : L["Conn.TooltipNoEvents"];
 
     public void Dispose()
     {

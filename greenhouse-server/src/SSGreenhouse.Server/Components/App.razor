@@ -1,5 +1,9 @@
+@using System.Globalization
+
 <!DOCTYPE html>
-<html lang="en">
+@* lang must track the rendered culture — otherwise a screen reader speaks Polish text
+   with English phonetics. *@
+<html lang="@CultureInfo.CurrentUICulture.TwoLetterISOLanguageName">
 
 <head>
     <meta charset="utf-8" />

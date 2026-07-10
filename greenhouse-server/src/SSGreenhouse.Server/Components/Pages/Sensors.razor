@@ -1,16 +1,17 @@
 @page "/czujniki"
 @inject GreenhouseApiClient Api
 @inject IConfiguration Config
+@inject IStringLocalizer<SharedResource> L
 
-<PageTitle>SSGreenhouse — Czujniki</PageTitle>
+<PageTitle>SSGreenhouse — @L["Nav.Sensors"]</PageTitle>
 
 <div class="page-head">
     <div>
-        <h1>Czujniki — @_cultivationId</h1>
-        <p class="lead">Czy sprzęt działa i jest skalibrowany. Read-only.</p>
+        <h1>@L["Sensors.Heading", _cultivationId]</h1>
+        <p class="lead">@L["Sensors.Lead"]</p>
     </div>
     <button class="btn" @onclick="LoadAsync" disabled="@_loading">
-        @(_loading ? "Ładuję…" : "Odśwież")
+        @(_loading ? L["Common.Loading"] : L["Common.Refresh"])
     </button>
 </div>
 
@@ -19,18 +20,30 @@
     <div class="banner banner--bad">⚠️ @_error</div>
 }
 
+@if (_staleError is not null)
+{
+    <div class="banner banner--warn">⚠️ @L["Sensors.StaleUnknownBanner", _staleError]</div>
+}
+
 @if (_sensors.Count > 0)
 {
     <p class="summary">
-        @_sensors.Count czujników ·
-        <span class="@(_staleIds.Count > 0 ? "warn" : "")">@_staleIds.Count stale</span> ·
-        <span class="@(UnhealthyCount > 0 ? "bad" : "")">@UnhealthyCount niesprawnych</span>
+        @L["Sensors.Count", _sensors.Count] ·
+        @if (_staleKnown)
+        {
+            <span class="@(_staleIds.Count > 0 ? "warn" : "")">@L["Sensors.StaleCount", _staleIds.Count]</span>
+        }
+        else
+        {
+            <span class="warn">@L["Sensors.StaleUnknown"]</span>
+        }
+        · <span class="@(UnhealthyCount > 0 ? "bad" : "")">@L["Sensors.UnhealthyCount", UnhealthyCount]</span>
     </p>
 }
 
 @if (_sensors.Count == 0 && !_loading)
 {
-    <p class="muted">Brak czujników w tej uprawie.</p>
+    <p class="muted">@L["Sensors.Empty"]</p>
 }
 else
 {
@@ -44,9 +57,9 @@ else
                 </div>
                 <div class="sensor-id">@s.SensorId · @s.SensorType@(s.Model is null ? "" : $" ({s.Model})")</div>
                 <dl class="sensor-meta">
-                    <div><dt>Zakres</dt><dd>@s.MinRange–@s.MaxRange@Unit(s.Unit)</dd></div>
-                    <div><dt>Ostatni odczyt</dt><dd>@Ago(s.LastReadingUtc)</dd></div>
-                    <div><dt>Kalibracja</dt><dd>@Ago(s.LastCalibratedUtc)</dd></div>
+                    <div><dt>@L["Sensors.Range"]</dt><dd>@s.MinRange–@s.MaxRange@Unit(s.Unit)</dd></div>
+                    <div><dt>@L["Sensors.LastReading"]</dt><dd>@TimeFormat.AgoOrDash(s.LastReadingUtc, L)</dd></div>
+                    <div><dt>@L["Sensors.Calibration"]</dt><dd>@TimeFormat.AgoOrDash(s.LastCalibratedUtc, L)</dd></div>
                 </dl>
             </div>
         }
@@ -59,6 +72,8 @@ else
     private string _cultivationId = "";
     private List<SensorSummary> _sensors = [];
     private HashSet<string> _staleIds = [];
+    private bool _staleKnown;
+    private string? _staleError;
     private bool _loading = true;
     private string? _error;
 
@@ -85,33 +100,40 @@ else
         }
 
         // Cross-reference the stale set so a healthy-but-silent sensor is still flagged.
+        // If this call fails we must NOT fall back to an empty set — that would silently
+        // paint every sensor as "OK" when we simply don't know.
         var stale = await Api.GetStaleSensorsAsync(StaleWindowSeconds);
-        _staleIds = stale.IsSuccess && stale.Data is not null
-            ? stale.Data.Select(s => s.SensorId).ToHashSet()
-            : [];
+        if (stale.IsSuccess && stale.Data is not null)
+        {
+            _staleIds = stale.Data.Select(s => s.SensorId).ToHashSet();
+            _staleKnown = true;
+            _staleError = null;
+        }
+        else
+        {
+            _staleIds = [];
+            _staleKnown = false;
+            _staleError = stale.ErrorMessage;
+        }
 
         _loading = false;
     }
 
     private int UnhealthyCount => _sensors.Count(s => !s.IsHealthy);
 
-    // Health precedence: broken beats silent beats OK.
+    // Health precedence: broken beats silent beats unknown beats OK. "Unknown" exists so a
+    // failed stale lookup never masquerades as a clean bill of health.
     private string ToneClass(SensorSummary s) =>
-        !s.IsHealthy ? "bad" : _staleIds.Contains(s.SensorId) ? "warn" : "good";
+        !s.IsHealthy ? "bad"
+        : !_staleKnown ? "unknown"
+        : _staleIds.Contains(s.SensorId) ? "warn"
+        : "good";
 
     private string HealthLabel(SensorSummary s) =>
-        !s.IsHealthy ? "niesprawny" : _staleIds.Contains(s.SensorId) ? "stale" : "OK";
+        !s.IsHealthy ? L["Health.Unhealthy"]
+        : !_staleKnown ? L["Health.Unknown"]
+        : _staleIds.Contains(s.SensorId) ? L["Health.Stale"]
+        : L["Health.Ok"];
 
     private static string Unit(string? u) => string.IsNullOrWhiteSpace(u) ? "" : $" {u}";
-
-    private static string Ago(DateTimeOffset? t)
-    {
-        if (t is null) return "—";
-        var s = DateTimeOffset.UtcNow - t.Value;
-        if (s < TimeSpan.Zero) return "przed chwilą";
-        return s.TotalSeconds < 60 ? $"{(int)s.TotalSeconds} s temu"
-            : s.TotalMinutes < 60 ? $"{(int)s.TotalMinutes} min temu"
-            : s.TotalHours < 24 ? $"{(int)s.TotalHours} h temu"
-            : $"{(int)s.TotalDays} dni temu";
-    }
 }

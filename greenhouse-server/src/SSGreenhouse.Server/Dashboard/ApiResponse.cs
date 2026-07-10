@@ -18,7 +18,7 @@ public record ApiResponse<T>(
     public static ApiResponse<T> Fail(string message, int? statusCode = null) =>
         new(false, default, message, statusCode);
 
-    /// <summary>No response at all — server unreachable / offline.</summary>
-    public static ApiResponse<T> NoConnection(string message = "Brak połączenia z serwerem.") =>
+    /// <summary>No response at all — server unreachable / offline. Message comes localized from the caller.</summary>
+    public static ApiResponse<T> NoConnection(string message) =>
         new(false, default, message, null, IsConnectionError: true);
 }

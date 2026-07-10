@@ -1,0 +1,39 @@
+.culture {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.15rem;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 999px;
+    padding: 0.15rem;
+    flex: 0 0 auto;
+}
+
+.culture-link,
+.culture-current {
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    padding: 0.15rem 0.5rem;
+    border-radius: 999px;
+    line-height: 1.4;
+}
+
+.culture-link {
+    color: #cfe3d6;
+    text-decoration: none;
+}
+
+.culture-link:hover {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.12);
+}
+
+.culture-link:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 1px;
+}
+
+.culture-current {
+    color: #10281b;
+    background: #fff;
+}

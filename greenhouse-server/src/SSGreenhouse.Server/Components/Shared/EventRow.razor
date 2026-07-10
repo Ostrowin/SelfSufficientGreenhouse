@@ -1,4 +1,5 @@
 @using System.Text.Json
+@inject IStringLocalizer<SharedResource> L
 
 @* One Twin event as a timeline row: icon + type + human-readable payload (plan §W2). *@
 <div class="ev ev--@Event.Type">
@@ -26,16 +27,15 @@
         _ => "•"
     };
 
-    private string TypeLabel => Event.Type switch
+    /// <summary>Localized label for a known event type; the raw wire type for anything else.</summary>
+    private string TypeLabel
     {
-        "sensor_reading" => "Odczyt",
-        "command" => "Komenda",
-        "command_result" => "Wynik komendy",
-        "decision" => "Decyzja",
-        "safety_event" => "Bezpieczeństwo",
-        "cultivation_started" => "Start uprawy",
-        _ => Event.Type
-    };
+        get
+        {
+            var resource = L[$"EventType.{Event.Type}"];
+            return resource.ResourceNotFound ? Event.Type : resource.Value;
+        }
+    }
 
     private string Detail => Event.Type switch
     {

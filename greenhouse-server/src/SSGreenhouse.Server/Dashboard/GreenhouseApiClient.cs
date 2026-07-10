@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.Extensions.Localization;
 using SSGreenhouse.Server.Contracts;
 using SSGreenhouse.Server.Endpoints;
 
@@ -13,7 +14,10 @@ namespace SSGreenhouse.Server.Dashboard;
 /// the seam that survives the WASM/PWA migration (plan §W6) unchanged — only the
 /// registered <see cref="HttpClient"/> base address changes.
 /// </summary>
-public sealed class GreenhouseApiClient(HttpClient http, ILogger<GreenhouseApiClient> logger)
+public sealed class GreenhouseApiClient(
+    HttpClient http,
+    ILogger<GreenhouseApiClient> logger,
+    IStringLocalizer<SharedResource> localizer)
 {
     /// <summary>System-wide health/status card source (plan §W0–W1).</summary>
     public Task<ApiResponse<SystemHealth>> GetSystemHealthAsync(CancellationToken ct = default) =>
@@ -71,7 +75,7 @@ public sealed class GreenhouseApiClient(HttpClient http, ILogger<GreenhouseApiCl
             {
                 var data = await response.Content.ReadFromJsonAsync<T>(cancellationToken: ct);
                 return data is null
-                    ? ApiResponse<T>.Fail("Pusta odpowiedź serwera.", (int)response.StatusCode)
+                    ? ApiResponse<T>.Fail(localizer["Api.EmptyResponse"], (int)response.StatusCode)
                     : ApiResponse<T>.Ok(data);
             }
 
@@ -81,12 +85,20 @@ public sealed class GreenhouseApiClient(HttpClient http, ILogger<GreenhouseApiCl
         catch (HttpRequestException ex)
         {
             logger.LogWarning(ex, "Dashboard API unreachable for {Path}", path);
-            return ApiResponse<T>.NoConnection();
+            return ApiResponse<T>.NoConnection(localizer["Conn.NoServerConnection"]);
         }
         catch (TaskCanceledException) when (!ct.IsCancellationRequested)
         {
             logger.LogWarning("Dashboard API timed out for {Path}", path);
-            return ApiResponse<T>.NoConnection("Serwer nie odpowiedział w czasie (timeout).");
+            return ApiResponse<T>.NoConnection(localizer["Conn.Timeout"]);
+        }
+        catch (Exception ex) when (ex is JsonException or NotSupportedException)
+        {
+            // A 200 whose body we cannot map: malformed JSON, a changed DTO shape, or a
+            // response record that stopped being deserializable. Must not escape as an
+            // unhandled exception — that 500s the co-hosted dashboard during prerender.
+            logger.LogError(ex, "Dashboard API returned an unreadable body for {Path}", path);
+            return ApiResponse<T>.Fail(localizer["Api.UnreadableResponse"]);
         }
     }
 
@@ -99,11 +111,11 @@ public sealed class GreenhouseApiClient(HttpClient http, ILogger<GreenhouseApiCl
             if (!string.IsNullOrWhiteSpace(error?.Message))
                 return error!.Message;
         }
-        catch (JsonException)
+        catch (Exception ex) when (ex is JsonException or NotSupportedException)
         {
             // Non-JSON body (e.g. proxy error page) — fall through to status text.
         }
 
-        return $"Błąd serwera ({(int)response.StatusCode} {response.ReasonPhrase}).";
+        return localizer["Api.ServerError", (int)response.StatusCode, response.ReasonPhrase ?? ""];
     }
 }

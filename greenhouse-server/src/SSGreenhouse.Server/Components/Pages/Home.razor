@@ -1,0 +1,219 @@
+@page "/"
+@implements IDisposable
+@inject GreenhouseApiClient Api
+@inject IConfiguration Config
+
+<PageTitle>SSGreenhouse — Dashboard</PageTitle>
+
+<div class="page-head">
+    <div>
+        <h1>Dashboard</h1>
+        <p class="lead">
+            Stan szklarni jednym rzutem oka. Odczyt Cyfrowego Bliźniaka (read-only) —
+            sterowanie zostaje na krawędzi (DEC-004).
+        </p>
+    </div>
+    <div class="refresh">
+        <button class="btn" @onclick="RefreshNowAsync" disabled="@_loading">
+            @(_loading ? "Odświeżam…" : "Odśwież")
+        </button>
+        @if (_lastUpdated is { } t)
+        {
+            <span class="refresh-ts">zaktualizowano @Humanize(DateTimeOffset.UtcNow - t) temu</span>
+        }
+    </div>
+</div>
+
+@if (!_serverReachable && _error is not null)
+{
+    <div class="banner banner--bad">
+        ⚠️ @_error Pokazane dane mogą być nieaktualne.
+    </div>
+}
+else if (EdgeStale)
+{
+    <div class="banner banner--warn">
+        🔌 Krawędź milczy od @Humanize(EdgeSilence!.Value). Serwer działa, ale nie dostaje zdarzeń z Pi.
+    </div>
+}
+
+@if (_health is null && _loading)
+{
+    <p class="muted">Ładowanie stanu systemu…</p>
+}
+else if (_health is not null)
+{
+    <section class="stat-grid">
+        <StatCard Label="Zdarzenia (łącznie)"
+                  Value="@($"{_health.Database?.TotalEvents ?? 0}")"
+                  Hint="@LastEventHint" />
+        <StatCard Label="Czujniki zdrowe"
+                  Value="@($"{_health.Sensors?.Healthy ?? 0} / {_health.Sensors?.Registered ?? 0}")"
+                  Tone="@SensorTone"
+                  Hint="@SensorHint" />
+        <StatCard Label="Profile aktywne"
+                  Value="@($"{_health.Profiles?.Active ?? 0}")" />
+        <StatCard Label="Reguły bezpieczeństwa"
+                  Value="@($"{_health.Safety?.ActiveRules ?? 0}")"
+                  Tone="StatCard.StatTone.Good" />
+    </section>
+}
+
+<h2 class="section-title">Uprawa — @_cultivationId</h2>
+
+@if (_summaryError is not null)
+{
+    <div class="card muted">Nie udało się pobrać stanu uprawy: @_summaryError</div>
+}
+else if (_summary is not null)
+{
+    <section class="stat-grid">
+        <StatCard Label="Zdarzenia uprawy"
+                  Value="@($"{_summary.TotalEvents}")"
+                  Hint="@CountsHint" />
+        <StatCard Label="Wilgotność (ostatnia)"
+                  Value="@MoistureValue"
+                  Hint="@MoistureHint" />
+        <StatCard Label="Zdarzenia bezpieczeństwa"
+                  Value="@($"{_summary.SafetyEvents}")"
+                  Tone="@(_summary.SafetyEvents > 0 ? StatCard.StatTone.Bad : StatCard.StatTone.Good)"
+                  Hint="@(_summary.LastSafetyReason)" />
+    </section>
+}
+else if (_loading)
+{
+    <p class="muted">Ładowanie uprawy…</p>
+}
+
+@code {
+    private static readonly TimeSpan EdgeStaleAfter = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(10);
+
+    private string _cultivationId = "";
+    private SystemHealth? _health;
+    private CultivationSummary? _summary;
+    private bool _serverReachable = true;
+    private bool _loading = true;
+    private string? _error;
+    private string? _summaryError;
+    private DateTimeOffset? _lastUpdated;
+    private CancellationTokenSource? _cts;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _cultivationId = Config["Dashboard:DefaultCultivationId"] ?? "test-greenhouse-01";
+        await RefreshAsync();
+        _cts = new CancellationTokenSource();
+        _ = PollLoopAsync(_cts.Token);
+    }
+
+    private async Task PollLoopAsync(CancellationToken ct)
+    {
+        using var timer = new PeriodicTimer(PollInterval);
+        try
+        {
+            while (await timer.WaitForNextTickAsync(ct))
+            {
+                await RefreshAsync(ct);
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch (OperationCanceledException) { /* disposed */ }
+    }
+
+    private async Task RefreshNowAsync()
+    {
+        await RefreshAsync();
+    }
+
+    private async Task RefreshAsync(CancellationToken ct = default)
+    {
+        _loading = true;
+
+        var health = await Api.GetSystemHealthAsync(ct);
+        _serverReachable = health.IsSuccess;
+        if (health.IsSuccess)
+        {
+            _health = health.Data;
+            _error = null;
+        }
+        else
+        {
+            _error = health.ErrorMessage;
+        }
+
+        var summary = await Api.GetCultivationSummaryAsync(_cultivationId, ct);
+        if (summary.IsSuccess)
+        {
+            _summary = summary.Data;
+            _summaryError = null;
+        }
+        else
+        {
+            _summaryError = summary.ErrorMessage;
+        }
+
+        _lastUpdated = DateTimeOffset.UtcNow;
+        _loading = false;
+    }
+
+    // ----- derived view state -----
+
+    private TimeSpan? EdgeSilence =>
+        _health?.Database?.LastEventReceivedUtc is { } last ? DateTimeOffset.UtcNow - last : null;
+
+    private bool EdgeStale => _serverReachable && EdgeSilence is { } s && s > EdgeStaleAfter;
+
+    private string? LastEventHint =>
+        EdgeSilence is { } s ? $"ostatnie {Humanize(s)} temu" : "brak zdarzeń";
+
+    private StatCard.StatTone SensorTone
+    {
+        get
+        {
+            var s = _health?.Sensors;
+            if (s is null || s.Registered == 0) return StatCard.StatTone.Neutral;
+            if (s.Unhealthy > 0) return StatCard.StatTone.Bad;
+            if (s.Stale > 0) return StatCard.StatTone.Warn;
+            return StatCard.StatTone.Good;
+        }
+    }
+
+    private string? SensorHint
+    {
+        get
+        {
+            var s = _health?.Sensors;
+            if (s is null) return null;
+            var parts = new List<string>();
+            if (s.Stale > 0) parts.Add($"{s.Stale} stale");
+            if (s.Unhealthy > 0) parts.Add($"{s.Unhealthy} niesprawne");
+            return parts.Count > 0 ? string.Join(", ", parts) : "wszystkie OK";
+        }
+    }
+
+    private string MoistureValue =>
+        _summary?.LatestMoisture is { } m ? $"{m:0.#}%" : "—";
+
+    private string? MoistureHint =>
+        _summary?.LatestMoistureAt is { } at
+            ? $"o {at}"
+            : "brak odczytu wilgotności";
+
+    private string? CountsHint =>
+        _summary?.CountsByType is { Count: > 0 } c
+            ? string.Join(", ", c.Select(kv => $"{kv.Key}: {kv.Value}"))
+            : null;
+
+    private static string Humanize(TimeSpan s) =>
+        s.TotalSeconds < 60 ? $"{(int)s.TotalSeconds} s"
+        : s.TotalMinutes < 60 ? $"{(int)s.TotalMinutes} min"
+        : s.TotalHours < 24 ? $"{(int)s.TotalHours} h"
+        : $"{(int)s.TotalDays} dni";
+
+    public void Dispose()
+    {
+        _cts?.Cancel();
+        _cts?.Dispose();
+    }
+}

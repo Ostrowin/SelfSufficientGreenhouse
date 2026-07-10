@@ -1,0 +1,163 @@
+@page "/uprawa"
+@using System.Text.Json
+@inject GreenhouseApiClient Api
+@inject IConfiguration Config
+
+<PageTitle>SSGreenhouse — Uprawa</PageTitle>
+
+<div class="page-head">
+    <div>
+        <h1>Uprawa — @_cultivationId</h1>
+        <p class="lead">Oś czasu Cyfrowego Bliźniaka i trend metryk. Read-only.</p>
+    </div>
+    <button class="btn" @onclick="LoadAsync" disabled="@_loading">
+        @(_loading ? "Ładuję…" : "Odśwież")
+    </button>
+</div>
+
+@if (_error is not null)
+{
+    <div class="banner banner--bad">⚠️ @_error</div>
+}
+
+<section class="card">
+    <div class="chart-head">
+        <h2>Trend metryki</h2>
+        @if (_sensorIds.Count > 0)
+        {
+            <select @bind="_selectedSensor" @bind:after="StateHasChanged" class="select">
+                @foreach (var s in _sensorIds)
+                {
+                    <option value="@s">@s</option>
+                }
+            </select>
+        }
+    </div>
+    <Sparkline Values="@SelectedSeries" Label="@_selectedSensor" Unit="@SelectedUnit" />
+    <p class="chart-note">
+        Seria z <code>/events</code> (agregacja po stronie klienta). Docelowo lepszy
+        byłby endpoint time-series — patrz plan §7.2.
+    </p>
+</section>
+
+<section class="card">
+    <div class="feed-head">
+        <h2>Oś czasu zdarzeń</h2>
+        <select @bind="_typeFilter" @bind:after="LoadAsync" class="select">
+            <option value="">wszystkie typy</option>
+            @foreach (var t in _knownTypes)
+            {
+                <option value="@t">@t</option>
+            }
+        </select>
+    </div>
+
+    @if (_events.Count == 0 && !_loading)
+    {
+        <p class="muted">Brak zdarzeń.</p>
+    }
+    else
+    {
+        <div class="feed">
+            @foreach (var ev in _events)
+            {
+                <EventRow Event="ev" />
+            }
+        </div>
+        @if (_events.Count >= _limit)
+        {
+            <button class="btn btn--ghost" @onclick="LoadMoreAsync">Pokaż więcej</button>
+        }
+    }
+</section>
+
+@code {
+    // Types we offer as filters even before we've seen them (matches twin-schema).
+    private static readonly string[] _knownTypes =
+        ["sensor_reading", "command", "command_result", "decision", "safety_event", "cultivation_started"];
+
+    private string _cultivationId = "";
+    private List<EventView> _events = [];
+    private List<string> _sensorIds = [];
+    private string _selectedSensor = "";
+    private string _typeFilter = "";
+    private int _limit = 100;
+    private bool _loading = true;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _cultivationId = Config["Dashboard:DefaultCultivationId"] ?? "test-greenhouse-01";
+        await LoadAsync();
+    }
+
+    private async Task LoadMoreAsync()
+    {
+        _limit = Math.Min(_limit + 100, 1000);
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        var response = await Api.GetEventsAsync(_cultivationId, NullIfEmpty(_typeFilter), _limit);
+        if (response.IsSuccess && response.Data is not null)
+        {
+            _events = response.Data;
+            _error = null;
+            RebuildSensorList();
+        }
+        else
+        {
+            _error = response.ErrorMessage;
+        }
+        _loading = false;
+    }
+
+    private void RebuildSensorList()
+    {
+        _sensorIds = _events
+            .Where(e => e.Type == "sensor_reading")
+            .Select(e => Str(e.Payload, "sensorId"))
+            .Where(s => s is not null)
+            .Select(s => s!)
+            .Distinct()
+            .OrderBy(s => s)
+            .ToList();
+
+        if (_selectedSensor == "" || !_sensorIds.Contains(_selectedSensor))
+            _selectedSensor = _sensorIds.FirstOrDefault() ?? "";
+    }
+
+    // Chronological values (events come newest-first → reverse) for the chosen sensor.
+    private IReadOnlyList<double> SelectedSeries =>
+        _events
+            .Where(e => e.Type == "sensor_reading" && Str(e.Payload, "sensorId") == _selectedSensor)
+            .Reverse()
+            .Select(e => Num(e.Payload, "value"))
+            .Where(v => v.HasValue)
+            .Select(v => v!.Value)
+            .ToList();
+
+    private string SelectedUnit
+    {
+        get
+        {
+            var ev = _events.FirstOrDefault(e => e.Type == "sensor_reading" && Str(e.Payload, "sensorId") == _selectedSensor);
+            return ev is null ? "" : (Str(ev.Payload, "unit")) switch
+            {
+                "celsius" => " °C", "percent" => " %", "ppm" => " ppm", var u => u is null ? "" : $" {u}"
+            };
+        }
+    }
+
+    private static string? NullIfEmpty(string s) => string.IsNullOrWhiteSpace(s) ? null : s;
+
+    private static string? Str(JsonElement p, string name) =>
+        p.ValueKind == JsonValueKind.Object && p.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String
+            ? v.GetString() : null;
+
+    private static double? Num(JsonElement p, string name) =>
+        p.ValueKind == JsonValueKind.Object && p.TryGetProperty(name, out var v)
+        && v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out var d) ? d : null;
+}

@@ -1,0 +1,117 @@
+@page "/czujniki"
+@inject GreenhouseApiClient Api
+@inject IConfiguration Config
+
+<PageTitle>SSGreenhouse — Czujniki</PageTitle>
+
+<div class="page-head">
+    <div>
+        <h1>Czujniki — @_cultivationId</h1>
+        <p class="lead">Czy sprzęt działa i jest skalibrowany. Read-only.</p>
+    </div>
+    <button class="btn" @onclick="LoadAsync" disabled="@_loading">
+        @(_loading ? "Ładuję…" : "Odśwież")
+    </button>
+</div>
+
+@if (_error is not null)
+{
+    <div class="banner banner--bad">⚠️ @_error</div>
+}
+
+@if (_sensors.Count > 0)
+{
+    <p class="summary">
+        @_sensors.Count czujników ·
+        <span class="@(_staleIds.Count > 0 ? "warn" : "")">@_staleIds.Count stale</span> ·
+        <span class="@(UnhealthyCount > 0 ? "bad" : "")">@UnhealthyCount niesprawnych</span>
+    </p>
+}
+
+@if (_sensors.Count == 0 && !_loading)
+{
+    <p class="muted">Brak czujników w tej uprawie.</p>
+}
+else
+{
+    <div class="sensor-list">
+        @foreach (var s in _sensors)
+        {
+            <div class="sensor sensor--@ToneClass(s)">
+                <div class="sensor-top">
+                    <span class="sensor-name">@s.Name</span>
+                    <span class="badge badge--@ToneClass(s)">@HealthLabel(s)</span>
+                </div>
+                <div class="sensor-id">@s.SensorId · @s.SensorType@(s.Model is null ? "" : $" ({s.Model})")</div>
+                <dl class="sensor-meta">
+                    <div><dt>Zakres</dt><dd>@s.MinRange–@s.MaxRange@Unit(s.Unit)</dd></div>
+                    <div><dt>Ostatni odczyt</dt><dd>@Ago(s.LastReadingUtc)</dd></div>
+                    <div><dt>Kalibracja</dt><dd>@Ago(s.LastCalibratedUtc)</dd></div>
+                </dl>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private const int StaleWindowSeconds = 300;
+
+    private string _cultivationId = "";
+    private List<SensorSummary> _sensors = [];
+    private HashSet<string> _staleIds = [];
+    private bool _loading = true;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _cultivationId = Config["Dashboard:DefaultCultivationId"] ?? "test-greenhouse-01";
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+
+        var list = await Api.ListSensorsByCultivationAsync(_cultivationId);
+        if (list.IsSuccess && list.Data is not null)
+        {
+            _sensors = list.Data.OrderBy(s => s.SensorType).ThenBy(s => s.SensorId).ToList();
+            _error = null;
+        }
+        else
+        {
+            _error = list.ErrorMessage;
+            _sensors = [];
+        }
+
+        // Cross-reference the stale set so a healthy-but-silent sensor is still flagged.
+        var stale = await Api.GetStaleSensorsAsync(StaleWindowSeconds);
+        _staleIds = stale.IsSuccess && stale.Data is not null
+            ? stale.Data.Select(s => s.SensorId).ToHashSet()
+            : [];
+
+        _loading = false;
+    }
+
+    private int UnhealthyCount => _sensors.Count(s => !s.IsHealthy);
+
+    // Health precedence: broken beats silent beats OK.
+    private string ToneClass(SensorSummary s) =>
+        !s.IsHealthy ? "bad" : _staleIds.Contains(s.SensorId) ? "warn" : "good";
+
+    private string HealthLabel(SensorSummary s) =>
+        !s.IsHealthy ? "niesprawny" : _staleIds.Contains(s.SensorId) ? "stale" : "OK";
+
+    private static string Unit(string? u) => string.IsNullOrWhiteSpace(u) ? "" : $" {u}";
+
+    private static string Ago(DateTimeOffset? t)
+    {
+        if (t is null) return "—";
+        var s = DateTimeOffset.UtcNow - t.Value;
+        if (s < TimeSpan.Zero) return "przed chwilą";
+        return s.TotalSeconds < 60 ? $"{(int)s.TotalSeconds} s temu"
+            : s.TotalMinutes < 60 ? $"{(int)s.TotalMinutes} min temu"
+            : s.TotalHours < 24 ? $"{(int)s.TotalHours} h temu"
+            : $"{(int)s.TotalDays} dni temu";
+    }
+}

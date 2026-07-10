@@ -1,0 +1,69 @@
+.ok-note {
+    color: var(--accent);
+    font-size: 0.92rem;
+    margin: 0;
+}
+
+.rules {
+    display: grid;
+    gap: 0.75rem;
+}
+
+.rule {
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--border);
+    border-radius: 0.5rem;
+    padding: 0.85rem 1rem;
+    background: var(--surface);
+}
+
+.rule--bad    { border-left-color: var(--bad); }
+.rule--orange { border-left-color: #f2762e; }
+.rule--warn   { border-left-color: var(--warn); }
+.rule--low    { border-left-color: var(--text-faint); }
+
+.rule-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.rule-name { font-weight: 600; }
+
+.rule-desc {
+    font-size: 0.88rem;
+    color: var(--text-muted);
+    margin-top: 0.25rem;
+}
+
+.rule-meta {
+    font-size: 0.76rem;
+    color: var(--text-faint);
+    margin-top: 0.4rem;
+}
+
+.badge {
+    border-radius: 999px;
+    padding: 0.1rem 0.55rem;
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+}
+
+.badge--bad    { background: color-mix(in srgb, var(--bad) 18%, transparent); color: #a3201b; }
+.badge--orange { background: color-mix(in srgb, #f2762e 20%, transparent); color: #9a4a17; }
+.badge--warn   { background: color-mix(in srgb, var(--warn) 22%, transparent); color: #7a5c00; }
+.badge--low    { background: color-mix(in srgb, var(--text-faint) 20%, transparent); color: var(--text-muted); }
+
+@media (prefers-color-scheme: dark) {
+    .badge--bad    { color: #ff9d9f; }
+    .badge--orange { color: #ffb384; }
+    .badge--warn   { color: #f4cf62; }
+}
+
+@media (max-width: 640px) {
+    .rule-top { flex-direction: column; align-items: flex-start; gap: 0.3rem; }
+}

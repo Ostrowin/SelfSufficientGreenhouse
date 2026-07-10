@@ -1,0 +1,40 @@
+.conn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.25rem 0.7rem;
+    border-radius: 999px;
+    font-size: 0.82rem;
+    font-weight: 500;
+    background: rgba(255, 255, 255, 0.12);
+    color: #fff;
+    white-space: nowrap;
+}
+
+.conn-dot {
+    width: 0.55rem;
+    height: 0.55rem;
+    border-radius: 50%;
+    background: #9aa5a0;
+    flex: 0 0 auto;
+}
+
+.conn--online .conn-dot {
+    background: var(--good);
+    box-shadow: 0 0 0 3px rgba(53, 208, 127, 0.25);
+}
+
+.conn--warn .conn-dot {
+    background: var(--warn);
+    box-shadow: 0 0 0 3px rgba(242, 183, 5, 0.25);
+}
+
+.conn--offline .conn-dot {
+    background: var(--bad);
+    box-shadow: 0 0 0 3px rgba(229, 72, 77, 0.25);
+}
+
+@media (max-width: 720px) {
+    .conn { padding: 0.2rem 0.5rem; }
+    .conn-label { display: none; }
+}

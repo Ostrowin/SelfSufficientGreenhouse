@@ -1,5 +1,8 @@
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.EntityFrameworkCore;
 using Serilog;
+using SSGreenhouse.Server.Components;
 using SSGreenhouse.Server.Contracts;
 using SSGreenhouse.Server.Data;
 using SSGreenhouse.Server.Endpoints;
@@ -35,6 +38,25 @@ if (builder.Environment.IsDevelopment())
 
 // Remove SwaggerGen, use .NET 10's built-in Scalar
 builder.Services.AddOpenApi();
+
+// Blazor dashboard (co-hosted, same-origin) — User Interaction Layer.
+// Interactive Server render mode; SignalR gives live UI without extra push infra.
+builder.Services.AddRazorComponents()
+    .AddInteractiveServerComponents();
+
+// Typed read-only API client for the dashboard. When co-hosted (the default) it must
+// call the server's OWN address whatever port Kestrel bound — hardcoding a port breaks
+// the dashboard under `dotnet run`/VS/prod when the port differs. So: use an explicit
+// Dashboard:ApiBaseUrl if configured (separate-host scenario), otherwise resolve the
+// live listening address at first use. See web-dashboard-plan.md §W0.
+builder.Services.AddHttpClient<SSGreenhouse.Server.Dashboard.GreenhouseApiClient>((sp, client) =>
+{
+    var configured = builder.Configuration["Dashboard:ApiBaseUrl"];
+    client.BaseAddress = !string.IsNullOrWhiteSpace(configured)
+        ? new Uri(configured)
+        : new Uri(ResolveSelfBaseUrl(sp));
+    client.Timeout = TimeSpan.FromSeconds(5);
+});
 
 var app = builder.Build();
 
@@ -81,10 +103,10 @@ using (var scope = app.Services.CreateScope())
 // OpenAPI document at /openapi/v1.json
 app.MapOpenApi();
 
-// Serve Swagger UI HTML at root
+// Serve Swagger UI HTML at /swagger (root "/" is owned by the Blazor dashboard).
 if (app.Environment.IsDevelopment())
 {
-    app.MapGet("/", () =>
+    app.MapGet("/swagger", () =>
     {
         return Results.Content("""
             <!DOCTYPE html>
@@ -119,11 +141,38 @@ app.MapGet("/health", () => Results.Ok(new { status = "ok" }))
    .WithTags("Health")
    .Produces(200);
 
+// Antiforgery is required by Blazor's interactive components.
+app.UseAntiforgery();
+
 // Mount all endpoint groups
 app.MapTelemetryEndpoints();
 app.MapCropProfileEndpoints();
 app.MapSensorEndpoints();
 app.MapHealthEndpoints();
 app.MapCultivationEndpoints();
+app.MapSafetyEndpoints();
+
+// Blazor dashboard (static assets + interactive Server components). Owns "/".
+app.MapStaticAssets();
+app.MapRazorComponents<App>()
+    .AddInteractiveServerRenderMode();
 
 app.Run();
+
+// Resolve the server's own base URL from the live listening addresses, so the co-hosted
+// dashboard's HttpClient calls itself on whatever port Kestrel actually bound.
+static string ResolveSelfBaseUrl(IServiceProvider sp)
+{
+    var addresses = sp.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()?.Addresses;
+
+    // Prefer an http address (avoids dev-cert hassle on self-calls); else take whatever is bound.
+    var address = addresses?.FirstOrDefault(a => a.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
+                  ?? addresses?.FirstOrDefault()
+                  ?? "http://localhost:5000";
+
+    // Wildcard binds aren't dialable — point self-calls at loopback.
+    return address
+        .Replace("://0.0.0.0", "://localhost")
+        .Replace("://[::]", "://localhost")
+        .Replace("://*", "://localhost");
+}

@@ -1,0 +1,18 @@
+@* Small presentational stat tile for the dashboard (plan §W1). *@
+<div class="stat @($"stat--{Tone.ToString().ToLowerInvariant()}")">
+    <div class="stat-value">@Value</div>
+    <div class="stat-label">@Label</div>
+    @if (!string.IsNullOrWhiteSpace(Hint))
+    {
+        <div class="stat-hint">@Hint</div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter, EditorRequired] public string Value { get; set; } = "";
+    [Parameter] public string? Hint { get; set; }
+    [Parameter] public StatTone Tone { get; set; } = StatTone.Neutral;
+
+    public enum StatTone { Neutral, Good, Warn, Bad }
+}

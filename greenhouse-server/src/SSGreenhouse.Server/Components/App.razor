@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <base href="/" />
+    <ResourcePreloader />
+    <link rel="stylesheet" href="@Assets["app.css"]" />
+    <link rel="stylesheet" href="@Assets["SSGreenhouse.Server.styles.css"]" />
+    <ImportMap />
+    <HeadOutlet @rendermode="InteractiveServer" />
+
+    @* PWA (plan §W6): installable + offline shell. *@
+    <link rel="manifest" href="manifest.webmanifest" />
+    <meta name="theme-color" content="#1f3d2b" />
+    <link rel="apple-touch-icon" href="icon-192.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="SSGreenhouse" />
+</head>
+
+<body>
+    @* Without an explicit render mode, components stay static SSR and nothing is
+       interactive (no SignalR circuit, dead buttons/selects). *@
+    <Routes @rendermode="InteractiveServer" />
+    <ReconnectModal />
+    <script src="@Assets["_framework/blazor.web.js"]"></script>
+    <script>
+        // Register the PWA service worker (offline shell + installability). Non-blocking.
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () =>
+                navigator.serviceWorker.register('/service-worker.js').catch(() => { }));
+        }
+    </script>
+</body>
+
+</html>

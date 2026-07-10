@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SSGreenhouse — offline</title>
+    <style>
+        html, body {
+            margin: 0;
+            height: 100%;
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            background: #1f3d2b;
+            color: #eaf3ee;
+            display: grid;
+            place-items: center;
+            text-align: center;
+        }
+        .box { padding: 2rem; max-width: 30rem; }
+        h1 { font-size: 1.5rem; margin: 0 0 0.75rem; }
+        p { color: #b6ccbf; line-height: 1.5; }
+        button {
+            margin-top: 1.25rem;
+            background: #35d07f;
+            color: #10281b;
+            border: none;
+            border-radius: 0.5rem;
+            padding: 0.6rem 1.2rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <div class="box">
+        <div style="font-size:3rem" aria-hidden="true">🌱</div>
+        <h1>Jesteś offline</h1>
+        <p>
+            Dashboard potrzebuje połączenia z serwerem szklarni, żeby pokazać dane na żywo.
+            Szklarnia działa dalej niezależnie — krawędź steruje sama (DEC-004).
+        </p>
+        <button onclick="location.reload()">Spróbuj ponownie</button>
+    </div>
+</body>
+</html>

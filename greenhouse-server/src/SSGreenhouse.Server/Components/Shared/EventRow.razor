@@ -1,0 +1,88 @@
+@using System.Text.Json
+
+@* One Twin event as a timeline row: icon + type + human-readable payload (plan §W2). *@
+<div class="ev ev--@Event.Type">
+    <span class="ev-icon" aria-hidden="true">@Icon</span>
+    <div class="ev-body">
+        <div class="ev-head">
+            <span class="ev-type">@TypeLabel</span>
+            <span class="ev-ts">@Event.Ts</span>
+        </div>
+        <div class="ev-detail">@Detail</div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public EventView Event { get; set; } = default!;
+
+    private string Icon => Event.Type switch
+    {
+        "sensor_reading" => "📈",
+        "command" => "⚙️",
+        "command_result" => "↩️",
+        "decision" => "🧠",
+        "safety_event" => "🛑",
+        "cultivation_started" => "🌱",
+        _ => "•"
+    };
+
+    private string TypeLabel => Event.Type switch
+    {
+        "sensor_reading" => "Odczyt",
+        "command" => "Komenda",
+        "command_result" => "Wynik komendy",
+        "decision" => "Decyzja",
+        "safety_event" => "Bezpieczeństwo",
+        "cultivation_started" => "Start uprawy",
+        _ => Event.Type
+    };
+
+    private string Detail => Event.Type switch
+    {
+        "sensor_reading" => $"{Str("sensorId") ?? "?"}: {Num("value")}{Unit()}",
+        "command" => $"{Str("domain")} · {Str("command_type")}" + Param(),
+        "safety_event" => Reasons() ?? Str("reason") ?? Raw(),
+        _ => Raw()
+    };
+
+    // Guardian writes safety_event payloads with a "reasons" array; join for display.
+    private string? Reasons()
+    {
+        if (Event.Payload.ValueKind == JsonValueKind.Object
+            && Event.Payload.TryGetProperty("reasons", out var arr)
+            && arr.ValueKind == JsonValueKind.Array)
+        {
+            var parts = arr.EnumerateArray()
+                .Where(e => e.ValueKind == JsonValueKind.String)
+                .Select(e => e.GetString())
+                .Where(s => !string.IsNullOrWhiteSpace(s));
+            var joined = string.Join("; ", parts!);
+            return string.IsNullOrWhiteSpace(joined) ? null : joined;
+        }
+        return null;
+    }
+
+    private string Param()
+    {
+        var p = Str("parameter");
+        return string.IsNullOrWhiteSpace(p) ? "" : $" ({p})";
+    }
+
+    private string Unit()
+    {
+        var u = Str("unit");
+        return u switch { "celsius" => " °C", "percent" => " %", "ppm" => " ppm", null or "" => "", _ => $" {u}" };
+    }
+
+    private string? Str(string name) =>
+        Event.Payload.ValueKind == JsonValueKind.Object
+        && Event.Payload.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String
+            ? v.GetString() : null;
+
+    private string Num(string name) =>
+        Event.Payload.ValueKind == JsonValueKind.Object
+        && Event.Payload.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number
+            ? v.GetRawText() : "—";
+
+    private string Raw() => Event.Payload.GetRawText();
+}

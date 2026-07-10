@@ -1,0 +1,167 @@
+@page "/profile"
+@inject GreenhouseApiClient Api
+
+<PageTitle>SSGreenhouse — Profile</PageTitle>
+
+<div class="page-head">
+    <div>
+        <h1>Profile uprawy</h1>
+        <p class="lead">
+            Receptury dla rośliny — użytkownik wybiera gotowy profil zamiast wpisywać progi.
+            Read-only.
+        </p>
+    </div>
+</div>
+
+<section class="card">
+    <div class="filters">
+        <label>
+            Roślina
+            <select @bind="_crop" @bind:after="LoadAsync" class="select">
+                @foreach (var c in _crops)
+                {
+                    <option value="@c">@c</option>
+                }
+            </select>
+        </label>
+        <label>
+            Cel
+            <select @bind="_goal" @bind:after="LoadAsync" class="select">
+                <option value="">wszystkie</option>
+                @foreach (var g in _goals)
+                {
+                    <option value="@g.Key">@g.Value</option>
+                }
+            </select>
+        </label>
+    </div>
+</section>
+
+@if (_error is not null)
+{
+    <div class="banner banner--bad">⚠️ @_error</div>
+}
+
+@if (_profiles.Count == 0 && !_loading)
+{
+    <p class="muted">@EmptyMessage</p>
+}
+else
+{
+    <div class="profile-list">
+        @foreach (var p in _profiles)
+        {
+            <button class="profile @(p.Id == _selectedId ? "profile--active" : "")" @onclick="() => SelectAsync(p.Id)">
+                <div class="profile-top">
+                    <span class="profile-name">@p.Name</span>
+                    <span class="badge">v@(p.Version)</span>
+                </div>
+                <div class="profile-meta">
+                    @p.Crop · @GoalLabel(p.OptimizationGoal)
+                    @if (!p.IsActive)
+                    {
+                        <span class="badge badge--muted">nieaktywny</span>
+                    }
+                </div>
+            </button>
+        }
+    </div>
+}
+
+@if (_selectedId is not null)
+{
+    <section class="card">
+        <h2>Historia wersji — @_selectedId</h2>
+        @if (_history.Count == 0)
+        {
+            <p class="muted">Ładowanie…</p>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="versions">
+                    <thead>
+                        <tr><th>Wersja</th><th>Cel</th><th>Aktywna</th><th>Autor zmiany</th><th>Zaktualizowano</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var v in _history)
+                        {
+                            <tr>
+                                <td>v@(v.Version)</td>
+                                <td>@GoalLabel(v.OptimizationGoal)</td>
+                                <td>@(v.IsActive ? "✓" : "—")</td>
+                                <td>@(v.UpdatedBy ?? "—")</td>
+                                <td>@(v.UpdatedAtUtc?.ToString("yyyy-MM-dd HH:mm") ?? v.CreatedAtUtc.ToString("yyyy-MM-dd HH:mm"))</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        <p class="chart-note">
+            Strategie (nawadnianie/klimat/światło jako JSON) nie są w podsumowaniu profilu —
+            do widoku szczegółów potrzebne rozszerzenie API (plan §7.6).
+        </p>
+    </section>
+}
+
+@code {
+    private static readonly string[] _crops = ["tomato", "lettuce", "basil"];
+
+    private static readonly Dictionary<string, string> _goals = new()
+    {
+        ["yield"] = "Maksymalny plon",
+        ["flavor"] = "Smak",
+        ["water_efficiency"] = "Oszczędność wody",
+        ["energy_efficiency"] = "Oszczędność energii",
+        ["organic"] = "Organiczne",
+    };
+
+    private string _crop = "tomato";
+    private string _goal = "";
+    private List<ProfileSummary> _profiles = [];
+    private List<ProfileSummary> _history = [];
+    private string? _selectedId;
+    private bool _loading = true;
+    private string? _error;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _selectedId = null;
+        _history = [];
+        var response = await Api.ListProfilesByCropAsync(_crop, NullIfEmpty(_goal));
+        if (response.IsSuccess && response.Data is not null)
+        {
+            _profiles = response.Data;
+            _error = null;
+        }
+        else
+        {
+            _error = response.ErrorMessage;
+            _profiles = [];
+        }
+        _loading = false;
+    }
+
+    private async Task SelectAsync(string id)
+    {
+        _selectedId = id;
+        _history = [];
+        var response = await Api.GetProfileHistoryAsync(id);
+        if (response.IsSuccess && response.Data is not null)
+            _history = response.Data.OrderByDescending(p => p.Version).ToList();
+        else
+            _error = response.ErrorMessage;
+    }
+
+    private string EmptyMessage =>
+        string.IsNullOrEmpty(_goal)
+            ? $"Brak profili dla rośliny {_crop}."
+            : $"Brak profili dla rośliny {_crop} i celu {GoalLabel(_goal)}.";
+
+    private static string GoalLabel(string goal) => _goals.GetValueOrDefault(goal, goal);
+    private static string? NullIfEmpty(string s) => string.IsNullOrWhiteSpace(s) ? null : s;
+}

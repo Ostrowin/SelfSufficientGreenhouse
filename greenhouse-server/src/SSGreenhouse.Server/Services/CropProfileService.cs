@@ -155,9 +155,11 @@ public class CropProfileService
         if (!string.IsNullOrWhiteSpace(optimizationGoal))
             query = query.Where(p => p.OptimizationGoal == optimizationGoal);
 
-        return await query
+        // SQLite can't ORDER BY a DateTimeOffset column — sort client-side after materializing.
+        var profiles = await query.ToListAsync();
+        return profiles
             .OrderByDescending(p => p.UpdatedAtUtc ?? p.CreatedAtUtc)
-            .ToListAsync();
+            .ToList();
     }
 
     /// <summary>

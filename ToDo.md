@@ -125,7 +125,7 @@ Komponenty w nagłówkach `###` odpowiadają podsystemom z `architecture.md`.
 ### Server DB / API
 - [x] Rejestr czujników (`SensorRegistryService`) `[~ zaczęte]`
 - [x] Zapytania czasowe po historii (`TimeSeriesQueryService`) `[~ zaczęte]`
-- [ ] Endpoint statusu urządzenia/łączności (kiedy krawędź ostatnio się odezwała)
+- [x] Endpoint statusu urządzenia/łączności (kiedy krawędź ostatnio się odezwała) — `/api/health/status` zwraca `database.lastEventReceivedUtc`; dashboard surfacuje to jako wskaźnik Online/Edge cichy/Offline (`ConnectionStatus`, próg 5 min) — zweryfikowane na żywo
 - [ ] Idempotencja ingestu (deduplikacja po id zdarzenia/`ts`), by retry nie dublował danych
 
 ### QA / Testy — Faza 1

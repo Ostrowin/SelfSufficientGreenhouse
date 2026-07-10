@@ -1,0 +1,102 @@
+.page {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+.topbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+    padding: 0.7rem 1.25rem;
+    background: var(--brand);
+    color: #fff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+
+.brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: #fff;
+    text-decoration: none;
+    white-space: nowrap;
+    letter-spacing: -0.01em;
+}
+
+.nav {
+    display: flex;
+    gap: 0.35rem;
+    flex-wrap: wrap;
+}
+
+/* ::deep — <NavLink> renders its own <a>, which does not receive this component's
+   CSS-isolation scope attribute. Without ::deep these rules miss every NavLink and
+   the global `a` colour/underline wins. */
+.nav ::deep .nav-link {
+    color: #cfe3d6;
+    text-decoration: none;
+    font-size: 0.9rem;
+    padding: 0.3rem 0.65rem;
+    border-radius: 0.4rem;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+.nav ::deep .nav-link:hover { color: #fff; background: rgba(255, 255, 255, 0.08); }
+
+.nav ::deep .nav-link.active {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.14);
+    font-weight: 500;
+}
+
+.nav ::deep .nav-link:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 1px;
+}
+
+.topbar-spacer { flex: 1 1 auto; }
+
+.content {
+    flex: 1;
+    padding: 1.75rem 1.5rem 3rem;
+    max-width: 1100px;
+    width: 100%;
+    margin: 0 auto;
+}
+
+@media (max-width: 720px) {
+    .topbar {
+        flex-wrap: wrap;
+        gap: 0.5rem 0.75rem;
+        padding: 0.6rem 0.9rem;
+    }
+
+    /* brand + status share the first row; nav drops to its own full-width row */
+    .topbar-spacer { flex: 1 1 auto; }
+
+    .nav {
+        order: 3;
+        flex-basis: 100%;
+        gap: 0.2rem;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        flex-wrap: nowrap;
+    }
+
+    .nav::-webkit-scrollbar { display: none; }
+
+    .nav ::deep .nav-link {
+        white-space: nowrap;
+        padding: 0.3rem 0.55rem;
+        font-size: 0.85rem;
+    }
+
+    .content { padding: 1.25rem 0.9rem 2.5rem; }
+}

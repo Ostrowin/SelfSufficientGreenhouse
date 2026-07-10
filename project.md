@@ -259,3 +259,29 @@ chemistry signals forward cheaply. It maps to the Device Gateway (read side) and
 feeds both Irrigation and Nutrient Management in `architecture.md`.
 
 Status: Proposed (target direction; hardware on the way)
+
+---
+
+## DEC-006
+
+Spatial model: a greenhouse contains rows, and **a row IS a cultivation**.
+
+- Hierarchy: **Greenhouse** (dimensions) → **Row / "rządek" = Cultivation**
+  (dimensions/position, one crop, its own Crop Profile, its own Digital Twin, its
+  own sensor). One vegetable = one row = one cultivation = all of its data in one
+  place. Clean and self-contained.
+- Reuses the existing model, doesn't invent a parallel one: a cultivation already
+  owns a Twin (DEC-003) and pins a profile, and `SensorMetadata.LocationCultivationId`
+  already links a sensor to a cultivation.
+- Consequences: server gains a `Greenhouse` entity + row/cultivation spatial
+  metadata; the dashboard's "greenhouse creator" edits this model, and the **same
+  layout doubles as a live status map** (each row coloured by health/moisture).
+- Scope (keep it simple): start **structural, not pixel-geometry**. Dimensions are
+  optional metadata for now — nothing automates on them yet. Model + API on the
+  server first (ontology change; Phase-0 schema risk), rich visual editor later.
+
+Rationale: sensors/actuators are physical and located; per-row cultivations make
+"assign a crop + profile + sensor to a place" natural and map straight onto the
+Phase-0 ontology (greenhouse/cultivation/crop/device) and Phase-3 Crop Profiles.
+
+Status: Proposed

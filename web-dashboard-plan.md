@@ -196,6 +196,11 @@ Base: `{serverUrl}` (albo względne `/api/...` przy współhostingu). Wszystko R
 | PUT | `/api/sensors/{id}/calibration` | zapis kalibracji |
 | PUT | `/api/sensors/{id}/health` | ustaw status zdrowia |
 
+### Bezpieczeństwo (reguły Strażnika)
+| Metoda | Ścieżka | Query | Do czego |
+|---|---|---|---|
+| GET | `/api/safety/rules` | `includeInactive` (dom. false) | lista reguł Strażnika, sort po severity — widok Alerty (W5) |
+
 ### Telemetria (edge → serwer; do wglądu, nie dla dashboardu)
 | Metoda | Ścieżka | Uwaga |
 |---|---|---|
@@ -309,46 +314,49 @@ Cel: dashboard wysyła cel/komendę wysokiego poziomu.
 ## 9. TODO (odhaczaj po QA)
 
 ### W0 — Szkielet
-- [ ] Projekt Blazor Web App współhostowany w serwerze (same-origin)
-- [ ] DI + klient odczytu API + (opc.) konfigurowalny URL
-- [ ] Layout + nawigacja + motyw + responsywność
-- [ ] Wskaźnik połączenia z `/api/health/status`
-- [ ] Jednolita obsługa błędów + stan „brak połączenia"
+- [x] Projekt Blazor Web App współhostowany w serwerze (same-origin, Interactive Server; `/` = dashboard, `/swagger` = API docs; zweryfikowane, API 404 dalej JSON)
+- [x] DI + klient odczytu API + konfigurowalny URL (typowany `GreenhouseApiClient` przez `HttpClient`, base URL z `Dashboard:ApiBaseUrl`; seam gotowy pod WASM — reużywa DTO serwera)
+- [~] Layout + nawigacja + motyw + responsywność (topbar + nav + wskaźnik; topbar zawija się <640px, `conn-label` chowany na telefonie; motyw ciemny do zrobienia w cross-cutting)
+- [x] Wskaźnik połączenia z `/api/health/status` (komponent `ConnectionStatus`, polling co 10 s: Online / Edge cichy / Offline; zweryfikowane — „Online" na seedzie)
+- [x] Jednolita obsługa błędów + stan „brak połączenia" (`ApiResponse<T>`: sukces / błąd serwera z parsem `ApiError` / `NoConnection`)
 
 ### W1 — Dashboard
-- [ ] Karty statusu systemu (`/api/health/status`)
-- [ ] Karta uprawy (`/api/cultivations/{id}/summary`)
-- [ ] Auto-refresh (timer/SignalR) + przycisk odśwież
-- [ ] Stan „edge offline" wg `lastEventReceivedUtc`
+- [x] Karty statusu systemu (`/api/health/status` → `StatCard`: zdarzenia, czujniki zdrowe/stale, profile, reguły; zweryfikowane na seedzie 66/3-3/1/1)
+- [x] Karta uprawy (`/api/cultivations/{id}/summary`; uprawa z `Dashboard:DefaultCultivationId`, bo brak endpointu listy upraw — §7)
+- [x] Auto-refresh (`PeriodicTimer` co 10 s, push przez SignalR w Interactive Server) + przycisk „Odśwież" + „zaktualizowano X temu"
+- [x] Stan „edge offline" wg `lastEventReceivedUtc` (baner „Krawędź milczy od…" po 5 min ciszy; próg = domyślny stale czujnika)
 
 ### W2 — Twin / historia
-- [ ] Feed zdarzeń (`/events`, filtr `type`, paginacja `limit`)
-- [ ] Renderery payloadów per typ zdarzenia
-- [ ] Wykres wilgotności (decyzja: agregacja z `/events` vs endpoint time-series)
-- [ ] Selektor metryki (gotowość na RS485: temp/pH/EC/NPK)
+- [x] Feed zdarzeń (`/uprawa`; `/events` z filtrem `type` i „Pokaż więcej" przez `limit` do 1000)
+- [x] Renderery payloadów per typ zdarzenia (`EventRow`: sensor_reading/command/safety_event + fallback raw JSON; ikony + etykiety PL)
+- [x] Wykres trendu — **decyzja: agregacja z `/events` po stronie klienta** (`Sparkline`, ręczny SVG, zero bibliotek; endpoint time-series §7.2 jako przyszłe ulepszenie, nota w UI)
+- [x] Selektor metryki (generyczny po `payload.sensorId` — dziś temp/humidity/co2, gotowy na RS485 temp/pH/EC/NPK bez zmian)
 
 ### W3 — Profile
-- [ ] Lista profili per roślina (+ filtr goal)
-- [ ] Szczegóły + historia wersji
-- [ ] (Opc.) tworzenie/edycja profilu
-- [ ] Zgłoś lukę: powiązanie aktywny profil ↔ uprawa
+- [x] Lista profili per roślina + filtr goal (`/profile`; `/api/profiles/crop/{crop}?goal=`, etykiety celów PL)
+- [x] Szczegóły + historia wersji (master-detail: klik profilu → `/versions` jako tabela; strategie JSON pominięte — §7.6, nota w UI)
+- [ ] (Opc.) tworzenie/edycja profilu — świadomie pominięte w v1 (read-only; edycja strategii JSON to osobny, większy temat)
+- [x] Zgłoś lukę: powiązanie aktywny profil ↔ uprawa (dalej brak w API — §7; „aktywny profil dla uprawy" czeka na powiązanie serwerowe)
+- **Naprawione po drodze (blokery serwera):** SQLite `ORDER BY DateTimeOffset` w `ListProfilesByCropAsync` (sort client-side); `ProfileSummary` miał 2 konstruktory → niedeserializowalny w kliencie, zamieniono konstruktor domenowy na fabrykę `FromDomain`.
 
 ### W4 — Czujniki
-- [ ] Lista czujników uprawy + zdrowie
-- [ ] Szczegóły + kalibracja
-- [ ] Widok stale/unhealthy
-- [ ] (Opc.) akcje: assign / kalibracja / health
+- [x] Lista czujników uprawy + zdrowie (`/czujniki`; `/api/sensors/cultivation/{id}`, kolor lewej krawędzi + badge OK/stale/niesprawny, precedencja: niesprawny > stale > OK)
+- [x] Szczegóły + kalibracja (zakres+jednostka, ostatni odczyt „X temu", ostatnia kalibracja — inline w kafelku)
+- [x] Widok stale/unhealthy (podsumowanie „N czujników · X stale · Y niesprawnych"; stale z `/api/sensors/stale?staleAfterSeconds=300` skrzyżowane z listą — cichy, ale „zdrowy" też złapany; zweryfikowane: seed pokazuje 3× stale)
+- [ ] (Opc.) akcje: assign / kalibracja / health — świadomie pominięte w v1 (read-only, `keep it simple`)
+- **Naprawione prewencyjnie:** `SensorSummary` miał 2 konstruktory (jak `ProfileSummary`) → niedeserializowalny w kliencie; konstruktor domenowy zamieniony na fabrykę `FromDomain` (7 wywołań).
 
 ### W5 — Alerty
-- [ ] Widok safety events + last safety reason
-- [ ] Wyróżnienie krytycznych (severity/kolor)
-- [ ] (Serwer) lista aktywnych reguł przez API
+- [x] Widok safety events + last safety reason (`/alerty`; feed `?type=safety_event` reużywa `EventRow`; uspokajający pusty stan gdy brak wetów)
+- [x] Wyróżnienie krytycznych (severity/kolor: critical→czerwony, high→pomarańcz, medium→żółty, low→szary; badge + lewa krawędź)
+- [x] **(Serwer) lista aktywnych reguł przez API — DOROBIONE:** nowy `GET /api/safety/rules` (`SafetyEndpoints.cs`, `SafetyRuleSummary` z `FromDomain`, sort po severity client-side); zweryfikowane na seedzie („Overheat Protection", critical)
+- **Naprawione po drodze:** `safety_event` payload ma `reasons` (tablica) + `timestamp`, nie `reason` — `EventRow` czyta teraz `reasons` (join „; "), z fallbackiem na `reason`/raw. *(Uwaga: summary `lastSafetyReason` na serwerze też czyta `reason` — ta sama luka co §7.3, do zgłoszenia.)*
 
 ### W6 — PWA + push
-- [ ] Manifest + service worker (instalacja, offline shell)
-- [ ] Cache ostatnich danych + znacznik nieaktualności
-- [ ] (Serwer) Web Push + subskrypcja z klienta
-- [ ] Komponenty offline na render WASM
+- [x] Manifest + service worker (instalacja, offline shell) — „łatwa połówka": `manifest.webmanifest` (standalone, ikony 192/512 maskable), `service-worker.js` (network-first nawigacje → fallback `offline.html`, cache-first dla shell; celowo NIE cache'uje `_framework`), rejestracja w `App.razor`; zweryfikowane HTTP 200 + poprawne MIME
+- [ ] Cache ostatnich danych + znacznik nieaktualności — wymaga WASM (żywe dane przez SignalR nie działają offline)
+- [ ] (Serwer) Web Push + subskrypcja z klienta — „trudna połówka": klucze VAPID, magazyn subskrypcji, wysyłka (§7.5)
+- [ ] Komponenty offline na render WASM (przełączenie z Interactive Server)
 
 ### W7 — (Opc.) MAUI Blazor Hybrid
 - [ ] Opakowanie komponentów Blazor w powłokę MAUI
@@ -401,3 +409,20 @@ od najtańszych/najbliższych obecnemu API do wizjonerskich.
 2. Zbuduj **W0** jako Blazor Web App **współhostowany** w projekcie serwera (same-origin, ścieżki `/api/...`, brak CORS).
 3. Zrób **W1** na danych seed (dev). To da działający, wartościowy ekran zanim dotkniesz reszty.
 4. Równolegle zgłoś do backlogu serwera luki z §7 — one odblokowują W2 (wykresy), W5/W6 (alerty/push) i sterowanie.
+
+---
+
+## 12. Kreator szklarni / mapa rządków (DEC-006)
+
+Model przestrzenny: **Szklarnia (wymiary) → Rządek = Cultivation** (jedno warzywo,
+własny profil, własny Bliźniak, własny czujnik). Szczegóły i uzasadnienie: DEC-006
+w [`project.md`](project.md).
+
+Jeden model, dwa widoki:
+- **Kreator** (edycja) — dodajesz szklarnie i rządki, przypisujesz warzywo/profil + czujnik.
+- **Mapa statusu** (read-only) — ten sam układ, rządki kolorowane wg stanu (OK/uwaga/alarm).
+
+Kolejność (keep it simple): najpierw encja `Greenhouse` + metadane rządka i API na
+serwerze (zmiana ontologii — ryzyko schematu z Fazy 0), potem **mapa statusu** na
+istniejących danych, a bogaty edytor wizualny (wymiary/pozycje) dopiero na końcu.
+Wymiary na razie jako opcjonalne metadane — nic ich jeszcze nie automatyzuje.

@@ -123,7 +123,7 @@ public static class SensorEndpoints
                 request.Notes);
 
             logger.LogInformation("Sensor registered: {id} ({type})", id, request.SensorType);
-            return Results.Created($"/api/sensors/{sensor.SensorId}", new SensorSummary(sensor));
+            return Results.Created($"/api/sensors/{sensor.SensorId}", SensorSummary.FromDomain(sensor));
         }
         catch (InvalidOperationException ex)
         {
@@ -145,7 +145,7 @@ public static class SensorEndpoints
             return ApiResults.NotFound("SENSOR_NOT_FOUND", $"Sensor {id} not found");
         }
 
-        return Results.Ok(new SensorSummary(sensor));
+        return Results.Ok(SensorSummary.FromDomain(sensor));
     }
 
     private static async Task<IResult> ListSensorsByCultivationAsync(
@@ -153,7 +153,7 @@ public static class SensorEndpoints
         SensorRegistryService service)
     {
         var sensors = await service.ListSensorsByCultivationAsync(cultivationId);
-        var summaries = sensors.Select(s => new SensorSummary(s)).ToList();
+        var summaries = sensors.Select(s => SensorSummary.FromDomain(s)).ToList();
         return Results.Ok(summaries);
     }
 
@@ -162,7 +162,7 @@ public static class SensorEndpoints
         SensorRegistryService service)
     {
         var sensors = await service.ListSensorsByTypeAsync(type);
-        var summaries = sensors.Select(s => new SensorSummary(s)).ToList();
+        var summaries = sensors.Select(s => SensorSummary.FromDomain(s)).ToList();
         return Results.Ok(summaries);
     }
 
@@ -265,7 +265,7 @@ public static class SensorEndpoints
 
         var duration = TimeSpan.FromSeconds(staleAfterSeconds ?? 300); // default 5 mins
         var sensors = await service.GetStaleSensorsAsync(duration);
-        var summaries = sensors.Select(s => new SensorSummary(s)).ToList();
+        var summaries = sensors.Select(s => SensorSummary.FromDomain(s)).ToList();
         return Results.Ok(summaries);
     }
 
@@ -274,7 +274,7 @@ public static class SensorEndpoints
         SensorRegistryService service)
     {
         var sensors = await service.GetUnhealthySensorsInCultivationAsync(cultivationId);
-        var summaries = sensors.Select(s => new SensorSummary(s)).ToList();
+        var summaries = sensors.Select(s => SensorSummary.FromDomain(s)).ToList();
         return Results.Ok(summaries);
     }
 
@@ -294,7 +294,7 @@ public static class SensorEndpoints
             }
 
             var sensors = await service.BatchRegisterAsync(request.Sensors);
-            var summaries = sensors.Select(s => new SensorSummary(s)).ToList();
+            var summaries = sensors.Select(s => SensorSummary.FromDomain(s)).ToList();
             return Results.Ok(new { registered = summaries.Count, sensors = summaries });
         }
         catch (InvalidOperationException ex)
@@ -396,10 +396,10 @@ public record SensorSummary(
     DateTimeOffset? LastReadingUtc,
     DateTimeOffset RegisteredAtUtc)
 {
-    public SensorSummary(SSGreenhouse.Server.Domain.SensorMetadata s) : this(
+    // Factory (not a second constructor) so the record stays single-constructor and
+    // unambiguously deserializable by System.Text.Json on the dashboard side.
+    public static SensorSummary FromDomain(SSGreenhouse.Server.Domain.SensorMetadata s) => new(
         s.SensorId, s.Name, s.SensorType, s.Model, s.MinRange, s.MaxRange,
         s.Unit, s.LocationCultivationId, s.LastCalibratedUtc, s.IsHealthy,
-        s.LastReadingUtc, s.RegisteredAtUtc)
-    {
-    }
+        s.LastReadingUtc, s.RegisteredAtUtc);
 }

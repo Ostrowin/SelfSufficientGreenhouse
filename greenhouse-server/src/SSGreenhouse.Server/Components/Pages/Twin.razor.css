@@ -1,0 +1,40 @@
+.chart-head, .feed-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 0.85rem;
+    flex-wrap: wrap;
+}
+
+.chart-head h2, .feed-head h2 { margin: 0; }
+
+.chart-note {
+    font-size: 0.78rem;
+    color: var(--text-faint);
+    margin: 0.6rem 0 0;
+}
+
+.feed { margin-top: 0.25rem; }
+
+.btn--ghost {
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--border);
+    margin-top: 1rem;
+    width: 100%;
+}
+
+.btn--ghost:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+    border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
+}
+
+@media (min-width: 641px) {
+    .btn--ghost { width: auto; }
+}
+
+@media (max-width: 640px) {
+    .chart-head, .feed-head { gap: 0.6rem; }
+    .chart-head .select, .feed-head .select { width: 100%; }
+}

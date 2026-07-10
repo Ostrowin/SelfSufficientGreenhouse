@@ -1,0 +1,55 @@
+@* Dependency-free SVG sparkline (plan §W2 — "keep it simple", no chart lib). *@
+@if (Values.Count < 2)
+{
+    <div class="spark-empty">Za mało danych do wykresu.</div>
+}
+else
+{
+    <svg class="spark" viewBox="0 0 @W @H" preserveAspectRatio="none" role="img"
+         aria-label="Wykres @Label">
+        <polyline points="@Points" fill="none" stroke="var(--accent)" stroke-width="1.5"
+                  stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" />
+        <circle cx="@LastX" cy="@LastY" r="2.5" fill="var(--accent)" />
+    </svg>
+    <div class="spark-legend">
+        <span>min @Fmt(_min)</span>
+        <span class="spark-last">teraz @Fmt(Values[^1])</span>
+        <span>max @Fmt(_max)</span>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<double> Values { get; set; } = [];
+    [Parameter] public string Label { get; set; } = "";
+    [Parameter] public string Unit { get; set; } = "";
+
+    private const double W = 300, H = 60, Pad = 4;
+    private double _min, _max;
+
+    private string Points = "";
+    private double LastX, LastY;
+
+    protected override void OnParametersSet()
+    {
+        if (Values.Count < 2) return;
+
+        _min = Values.Min();
+        _max = Values.Max();
+        var range = _max - _min;
+        if (range == 0) range = 1; // flat line → keep it mid-height
+
+        var stepX = (W - 2 * Pad) / (Values.Count - 1);
+        var coords = new string[Values.Count];
+        for (var i = 0; i < Values.Count; i++)
+        {
+            var x = Pad + i * stepX;
+            var y = H - Pad - (Values[i] - _min) / range * (H - 2 * Pad);
+            coords[i] = $"{x.ToString(System.Globalization.CultureInfo.InvariantCulture)},{y.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
+            LastX = x;
+            LastY = y;
+        }
+        Points = string.Join(" ", coords);
+    }
+
+    private string Fmt(double v) => $"{v.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)}{Unit}";
+}

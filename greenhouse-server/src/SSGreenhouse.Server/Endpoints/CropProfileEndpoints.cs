@@ -109,7 +109,7 @@ public static class CropProfileEndpoints
 
             logger.LogInformation("Crop profile created: {id} ({name})", request.Id, request.Name);
 
-            return Results.Created($"/api/profiles/{profile.Id}", new ProfileSummary(profile));
+            return Results.Created($"/api/profiles/{profile.Id}", ProfileSummary.FromDomain(profile));
         }
         catch (InvalidOperationException ex)
         {
@@ -126,7 +126,7 @@ public static class CropProfileEndpoints
         if (profile is null)
             return ApiResults.NotFound("PROFILE_NOT_FOUND", $"No active profile found for {id}");
 
-        return Results.Ok(new ProfileSummary(profile));
+        return Results.Ok(ProfileSummary.FromDomain(profile));
     }
 
     private static async Task<IResult> GetProfileHistoryAsync(
@@ -137,7 +137,7 @@ public static class CropProfileEndpoints
         if (!profiles.Any())
             return ApiResults.NotFound("PROFILE_NOT_FOUND", $"No profiles found for {id}");
 
-        var summaries = profiles.Select(p => new ProfileSummary(p)).ToList();
+        var summaries = profiles.Select(p => ProfileSummary.FromDomain(p)).ToList();
         return Results.Ok(summaries);
     }
 
@@ -150,7 +150,7 @@ public static class CropProfileEndpoints
         if (profile is null)
             return ApiResults.NotFound("PROFILE_NOT_FOUND", $"Profile {id} v{version} not found");
 
-        return Results.Ok(new ProfileSummary(profile));
+        return Results.Ok(ProfileSummary.FromDomain(profile));
     }
 
     private static async Task<IResult> UpdateProfileAsync(
@@ -182,7 +182,7 @@ public static class CropProfileEndpoints
                     request.GrowthStages,
                     request.Notes));
 
-            return Results.Ok(new ProfileSummary(updated));
+            return Results.Ok(ProfileSummary.FromDomain(updated));
         }
         catch (InvalidOperationException ex)
         {
@@ -197,7 +197,7 @@ public static class CropProfileEndpoints
         CropProfileService service)
     {
         var profiles = await service.ListProfilesByCropAsync(crop, goal);
-        var summaries = profiles.Select(p => new ProfileSummary(p)).ToList();
+        var summaries = profiles.Select(p => ProfileSummary.FromDomain(p)).ToList();
         return Results.Ok(summaries);
     }
 
@@ -294,9 +294,9 @@ public record ProfileSummary(
     string? UpdatedBy,
     DateTimeOffset? UpdatedAtUtc)
 {
-    public ProfileSummary(SSGreenhouse.Server.Domain.CropProfile p) : this(
+    // Factory (not a second constructor) so the record keeps a single constructor
+    // and stays unambiguously deserializable by System.Text.Json on the dashboard side.
+    public static ProfileSummary FromDomain(SSGreenhouse.Server.Domain.CropProfile p) => new(
         p.Id, p.Name, p.Crop, p.OptimizationGoal, p.Version, p.IsActive,
-        p.CreatedAtUtc, p.UpdatedBy, p.UpdatedAtUtc)
-    {
-    }
+        p.CreatedAtUtc, p.UpdatedBy, p.UpdatedAtUtc);
 }

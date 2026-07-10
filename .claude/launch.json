@@ -1,0 +1,18 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "ssgreenhouse",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": [
+        "run",
+        "--project",
+        "greenhouse-server/src/SSGreenhouse.Server",
+        "--launch-profile",
+        "http",
+        "--no-build"
+      ],
+      "port": 5192
+    }
+  ]
+}

@@ -1,0 +1,85 @@
+@implements IDisposable
+@inject GreenhouseApiClient Api
+
+@* Persistent connection indicator (plan §W0): server reachability + edge liveness. *@
+<div class="conn @StateClass" title="@Tooltip" aria-live="polite">
+    <span class="conn-dot"></span>
+    <span class="conn-label">@Label</span>
+</div>
+
+@code {
+    // Edge counts as "silent" once no event has been received for this long.
+    // Matches the server's default sensor-stale window (5 min).
+    private static readonly TimeSpan EdgeStaleAfter = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(10);
+
+    private SystemHealth? _health;
+    private bool _serverReachable;
+    private string? _error;
+    private CancellationTokenSource? _cts;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await RefreshAsync();
+        _cts = new CancellationTokenSource();
+        _ = PollLoopAsync(_cts.Token);
+    }
+
+    private async Task PollLoopAsync(CancellationToken ct)
+    {
+        using var timer = new PeriodicTimer(PollInterval);
+        try
+        {
+            while (await timer.WaitForNextTickAsync(ct))
+            {
+                await RefreshAsync(ct);
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch (OperationCanceledException) { /* component disposed */ }
+    }
+
+    private async Task RefreshAsync(CancellationToken ct = default)
+    {
+        var response = await Api.GetSystemHealthAsync(ct);
+        _serverReachable = response.IsSuccess;
+        _health = response.Data;
+        _error = response.IsSuccess ? null : response.ErrorMessage;
+    }
+
+    private TimeSpan? EdgeSilence =>
+        _health?.Database?.LastEventReceivedUtc is { } last
+            ? DateTimeOffset.UtcNow - last
+            : null;
+
+    private bool EdgeStale => EdgeSilence is { } s && s > EdgeStaleAfter;
+
+    private string StateClass =>
+        !_serverReachable ? "conn--offline"
+        : EdgeStale ? "conn--warn"
+        : "conn--online";
+
+    private string Label =>
+        !_serverReachable ? "Offline"
+        : EdgeStale ? "Edge cichy"
+        : "Online";
+
+    private string Tooltip =>
+        !_serverReachable
+            ? _error ?? "Brak połączenia z serwerem."
+            : EdgeSilence is { } s
+                ? $"Serwer OK. Ostatni sygnał z krawędzi: {Humanize(s)} temu."
+                : "Serwer OK. Brak zdarzeń z krawędzi.";
+
+    private static string Humanize(TimeSpan s) =>
+        s.TotalSeconds < 60 ? $"{(int)s.TotalSeconds} s"
+        : s.TotalMinutes < 60 ? $"{(int)s.TotalMinutes} min"
+        : s.TotalHours < 24 ? $"{(int)s.TotalHours} h"
+        : $"{(int)s.TotalDays} dni";
+
+    public void Dispose()
+    {
+        _cts?.Cancel();
+        _cts?.Dispose();
+    }
+}

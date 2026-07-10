@@ -1,0 +1,81 @@
+.summary {
+    color: var(--text-muted);
+    font-size: 0.9rem;
+    font-variant-numeric: tabular-nums;
+    margin: 0.75rem 0 0;
+}
+
+.summary .warn { color: var(--warn); font-weight: 600; }
+.summary .bad { color: var(--bad); font-weight: 600; }
+
+.sensor-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+    gap: 1rem;
+    margin-top: 1rem;
+}
+
+.sensor {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1rem 1.15rem;
+    box-shadow: var(--shadow);
+}
+
+.sensor--good { border-left-color: var(--good); }
+.sensor--warn { border-left-color: var(--warn); }
+.sensor--bad  { border-left-color: var(--bad); }
+
+.sensor-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.sensor-name { font-weight: 600; }
+
+.sensor-id {
+    font-size: 0.76rem;
+    color: var(--text-faint);
+    margin-top: 0.15rem;
+    word-break: break-word;
+}
+
+.badge {
+    border-radius: 999px;
+    padding: 0.1rem 0.55rem;
+    font-size: 0.7rem;
+    font-weight: 600;
+    white-space: nowrap;
+    letter-spacing: 0.01em;
+}
+
+.badge--good { background: color-mix(in srgb, var(--good) 20%, transparent); color: #1f7a48; }
+.badge--warn { background: color-mix(in srgb, var(--warn) 22%, transparent); color: #7a5c00; }
+.badge--bad  { background: color-mix(in srgb, var(--bad) 18%, transparent); color: #a3201b; }
+
+@media (prefers-color-scheme: dark) {
+    .badge--good { color: #7ee2ab; }
+    .badge--warn { color: #f4cf62; }
+    .badge--bad  { color: #ff9d9f; }
+}
+
+.sensor-meta {
+    margin: 0.85rem 0 0;
+    display: grid;
+    gap: 0.35rem;
+    font-size: 0.84rem;
+}
+
+.sensor-meta > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    align-items: baseline;
+}
+
+.sensor-meta dt { color: var(--text-faint); margin: 0; }
+.sensor-meta dd { margin: 0; font-variant-numeric: tabular-nums; color: var(--text); }

@@ -4,6 +4,12 @@ Version: 0.1
 
 Organizing principle: each phase is a **rung on the autonomy ladder**, not a feature bucket. The test for every phase is the Golden Rule from `project.md`: *does it reduce the work required from the user?* User workload should fall monotonically from Phase 0 → 6.
 
+> **Where we are (2026-07):** Phase 0 is functionally complete on simulation — edge loop +
+> Guardian + local Twin, server ingest/API, read-only dashboard; its two open gates are the
+> cross-language schema-contract test and CI. Phase 1 has started on the simulation side
+> (multi-metric sensor seam, outbox publisher, hardware-free RS485 driver); real-hardware
+> bring-up awaits the DEC-005 probe. The near-term execution order lives in `ToDo.md`.
+
 ---
 
 ## Phase 0: Foundation
@@ -14,13 +20,13 @@ Organizing principle: each phase is a **rung on the autonomy ladder**, not a fea
 
 - Model the core ontology: greenhouse, cultivation, crop, device, sensor, actuator, event.
 - Ingest and store sensor readings as history; render current state.
-- Identify/authenticate devices and users.
+- Identify/authenticate devices and users. *(Consciously deferred: auth lands with W-control per DEC-007, device identity with the MQTT/command path — Phase 0 shipped without them.)*
 
 **User still must:** Everything agronomic and operational — install and calibrate hardware, decide, schedule, and act entirely by hand. The system is a system-of-record, not an assistant.
 
 **Key risks / unknowns:**
 
-- Getting the data model wrong here is the most expensive mistake in the whole roadmap — the Digital Twin (Phase 4) is only as good as the schema decided now.
+- Getting the data model wrong here is the most expensive mistake in the whole roadmap — the Digital Twin (Phase 4) is only as good as the schema decided now. *This risk has already materialized once* (2026-07): the server's dev seed/simulator and the dashboard drifted into a second reading dialect while the edge followed the written contract. Lesson: the contract must be enforced by a cross-language test in CI, not by prose — fix tracked in `ToDo.md` Faza 0.
 - Hardware/protocol fragmentation; connectivity reliability.
 - Zero user-visible value yet → adoption/motivation risk.
 
@@ -36,6 +42,7 @@ Organizing principle: each phase is a **rung on the autonomy ladder**, not a fea
 - Enforce hard safety interlocks (no dry-running a pump, no overheating).
 - Confirm command effect via telemetry (closed feedback, not fire-and-forget).
 - Run simple time-based schedules.
+- Report multi-metric soil telemetry (moisture, temperature, pH, EC, NPK) from the single RS485 probe (DEC-005) — nutrient signals arrive two phases early, so the Twin schema carries them from the start.
 
 **User still must:** Decide **what** to do and **when**. This is a reliable hand, not a brain — the user supplies all judgment.
 
@@ -44,6 +51,8 @@ Organizing principle: each phase is a **rung on the autonomy ladder**, not a fea
 - Actuator safety: a stuck valve floods a crop unattended.
 - State desync: command issued while device offline; command idempotency.
 - Defined failsafe behavior on connectivity loss.
+- Restart durability: a latched safety fault must survive a process crash/reboot — an in-memory latch silently clears the "wait for a human" state.
+- Clock integrity: the Pi has no RTC, yet event ordering, the daily-volume reset, and staleness checks all assume a sane clock; NTP-loss behavior must be defined.
 
 ---
 
@@ -107,6 +116,7 @@ Organizing principle: each phase is a **rung on the autonomy ladder**, not a fea
 - Data quality: outcomes must be recorded honestly and consistently.
 - Small-N problem — few cultivations means weak learning; risk of overfitting one greenhouse.
 - Explainability requirement (mandated in `project.md`) must hold as models get involved.
+- Data volume: analytics reading raw JSON events won't survive real history — projections/rollups plus a retention policy for raw readings are a Phase-4 prerequisite (the server copy is the system of record; the edge log is a buffer).
 
 ---
 
@@ -156,10 +166,12 @@ Organizing principle: each phase is a **rung on the autonomy ladder**, not a fea
 
 1. **Two axes are hiding in these seven phases.** Phases 1–2 advance *control* autonomy; Phases 3–4 advance *knowledge/learning*; Phases 5–6 fuse them. Naming this matters because Phase 3 (profiles) can proceed **partly in parallel** with Phase 2 rather than strictly after it.
 
-2. **Safety, failsafe, and observability are cross-cutting, not a phase.** A failsafe gap tolerated at Phase 2 becomes a whole-crop loss at Phase 6. Build them at every rung.
+2. **Safety, failsafe, and observability are cross-cutting, not a phase.** A failsafe gap tolerated at Phase 2 becomes a whole-crop loss at Phase 6. Build them at every rung. The same holds for gates: CI running both test suites plus the schema contract test is itself a safety mechanism — every drift found in review recurred exactly where no gate existed.
 
 3. **Start capturing labeled outcomes before Phase 4.** The Digital Twin flywheel is the real moat, but it's worthless without ground-truth harvest data. Log outcomes even during the manual phases so Phase 4 doesn't start from N=0.
 
 4. **From Phase 5 on, the gating constraint is trust, not technology.** Explainability and honest confidence calibration are product features, not polish.
 
 5. **Possible reprioritization to challenge:** Phase 3 delivers the single biggest drop in "user needs agronomy knowledge." If early adoption is the goal, there's a case for pulling a thin slice of Crop Profiles forward, ahead of full sensor-automation maturity.
+
+6. **Infrastructure scales on triggers, not dates.** The SQLite→Postgres migration decision (plus an audit of the in-memory SQLite workarounds noted in server code comments — "swap the provider = one line" is not enough) is triggered by the first real multi-greenhouse need (DEC-006). Auth is likewise trigger-bound (DEC-007: W-control or any exposure beyond the LAN).

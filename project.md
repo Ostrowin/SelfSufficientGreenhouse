@@ -1,6 +1,6 @@
 # SSGreenhouse
 
-Version: 0.2
+Version: 0.3
 
 ---
 
@@ -244,7 +244,8 @@ analog probes behind an ADC.
   1. **No ADC (ADS1115) needed** — the sensor is digital.
   2. **One physical device → many readings per tick.** The `Sensor` seam and the
      Digital Twin schema must handle multiple metrics from a single source
-     (today `Sensor.read()` returns one `Reading`).
+     (done: `Sensor.read()` returns a list of `Reading`s; the loop selects
+     `soil_moisture` and records the rest to the Twin).
   3. **Nutrient data (pH/EC/NPK) arrives already in Phase 1**, earlier than the
      roadmap assumed (Phase 2/4). The Twin schema must accommodate it from the
      start — this is exactly the "most expensive mistake" flagged in Phase 0.
@@ -285,3 +286,20 @@ Rationale: sensors/actuators are physical and located; per-row cultivations make
 Phase-0 ontology (greenhouse/cultivation/crop/device) and Phase-3 Crop Profiles.
 
 Status: Proposed
+
+---
+
+## DEC-007
+
+Authentication is deferred until **W-control** — the first server→edge command
+path. While the dashboard is read-only and the system runs LAN-only in
+development, dashboard and ingest stay open; simple auth (login + password, one
+account) plus HTTPS and authenticated ingest land together with the command
+endpoint, because issuing commands — not reading history — is the real security
+boundary.
+
+Full rationale and the four invalidation triggers (exposure beyond LAN, command
+endpoint, real hardware feeding learning data, uncontrolled devices on the
+network): `web-dashboard-plan.md` §13.
+
+Status: Accepted

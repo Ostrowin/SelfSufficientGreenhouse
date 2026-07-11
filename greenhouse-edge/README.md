@@ -95,6 +95,7 @@ management, no UI. Those are later phases — see `../roadmap.md`.
 1. Move the loop + guardian onto the real Pi with GPIO sensor/valve drivers
    (implement `GpioMoistureSensor` / `GpioValve` behind the existing interfaces).
 2. Swap `RestTransport` for `MqttTransport` (Mosquitto) — same publisher, tolerant
-   of intermittent connectivity. Move publishing off the control-loop thread.
+   of intermittent connectivity. (Publishing already runs off the control-loop
+   thread via `BackgroundPublisher`.)
 3. Server-side idempotency (dedup) so delivery becomes exactly-once.
 ```

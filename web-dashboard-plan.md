@@ -330,7 +330,7 @@ Cel: dashboard wysyła cel/komendę wysokiego poziomu.
 - [x] Feed zdarzeń (`/uprawa`; `/events` z filtrem `type` i „Pokaż więcej" przez `limit` do 1000)
 - [x] Renderery payloadów per typ zdarzenia (`EventRow`: sensor_reading/command/safety_event + fallback raw JSON; ikony + etykiety PL)
 - [x] Wykres trendu — **decyzja: agregacja z `/events` po stronie klienta** (`Sparkline`, ręczny SVG, zero bibliotek; endpoint time-series §7.2 jako przyszłe ulepszenie, nota w UI)
-- [x] Selektor metryki (generyczny po `payload.sensorId` — dziś temp/humidity/co2, gotowy na RS485 temp/pH/EC/NPK bez zmian)
+- [x] Selektor metryki (generyczny po `payload.sensorId` — dziś temp/humidity/co2) — **korekta (przegląd 2026-07):** zbudowany na dialekcie symulatora (`sensor_reading`/`sensorId`); realna krawędź wysyła `reading`/`payload.sensor`, więc „gotowy na RS485" będzie prawdą dopiero po wyrównaniu do kontraktu (ToDo Faza 0, rozjazd schematu)
 
 ### W3 — Profile
 - [x] Lista profili per roślina + filtr goal (`/profile`; `/api/profiles/crop/{crop}?goal=`, etykiety celów PL)

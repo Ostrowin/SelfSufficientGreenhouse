@@ -1,5 +1,7 @@
 # SSGreenhouse — Architektura podsystemów
 
+> ⚠️ Mirror PL może być nieaktualny — wiążąca jest wersja angielska w katalogu głównym (ostatnie zmiany: przegląd architektury 2026-07, patrz `ToDo.md`).
+
 Wersja: 0.1
 
 Zasada przewodnia: granice podsystemów wynikają z **tempa zmian, izolacji awarii i kierunku przepływu danych** — nie ze schludności schematu organizacyjnego. Komendy płyną z góry na dół; prawda (dane z czujników, historia) płynie z dołu do góry. Cały osąd jest skoncentrowany w jednej warstwie, aby fizyczne domeny wykonawcze pozostały proste i bezpieczne.

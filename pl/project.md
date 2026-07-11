@@ -1,5 +1,7 @@
 # SSGreenhouse
 
+> ⚠️ Mirror PL może być nieaktualny — wiążąca jest wersja angielska w katalogu głównym (ostatnie zmiany: przegląd architektury 2026-07 + DEC-007, patrz `ToDo.md`).
+
 Wersja: 0.2
 
 ---

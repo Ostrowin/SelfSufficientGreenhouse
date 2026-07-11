@@ -113,6 +113,11 @@ The irrigation loop selects `soil_moisture` by name (`SOIL_MOISTURE` constant in
 `greenhouse/devices/sensor.py`); it ignores the other metrics for now but records
 them all to the Twin.
 
+> **Namespaces:** `reading.sensor` is a **metric name**, not a device id. It must
+> never be compared against the sensor registry's `SensorMetadata.SensorId`
+> (e.g. `temp-01`) — those are different namespaces. The device↔metric mapping is
+> still to be defined here (ToDo Faza 0).
+
 ---
 
 ## Rules for evolving this schema
@@ -122,3 +127,8 @@ them all to the Twin.
 2. **New metric = new row in the registry above**, with a canonical name + unit.
 3. Update both sides (`events.py` and the server DTO/entity) in the same change,
    and update this file. If the three disagree, this file wins.
+4. **Every producer emits exactly this schema — including dev seeds and
+   simulators.** A second "dev dialect" trains consumers (dashboard, services) on
+   fiction and becomes a product bug. This happened once
+   (`sensor_reading`/`sensorId` vs `reading`/`sensor` — see ToDo Faza 0); the
+   guard is the cross-language contract test, not this sentence.

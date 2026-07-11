@@ -1,5 +1,7 @@
 # SSGreenhouse — Mapa drogowa autonomii
 
+> ⚠️ Mirror PL może być nieaktualny — wiążąca jest wersja angielska w katalogu głównym (ostatnie zmiany: przegląd architektury 2026-07, patrz `ToDo.md`).
+
 Wersja: 0.1
 
 Zasada porządkująca: każda faza to **szczebel na drabinie autonomii**, a nie zbiór funkcji. Testem dla każdej fazy jest Złota Zasada z `project.md`: *czy to zmniejsza pracę wymaganą od użytkownika?* Obciążenie użytkownika powinno maleć monotonicznie od Fazy 0 do 6.

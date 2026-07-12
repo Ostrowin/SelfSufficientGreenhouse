@@ -145,6 +145,34 @@ class TestBackgroundPublisher(unittest.TestCase):
         self.assertEqual(rep.buffered, 0)
         self.assertEqual(len(t.all_sent), 4)
 
+    def test_thread_survives_a_non_transport_exception(self):
+        # TransportError is handled inside publish_once; anything else (e.g. a
+        # broken SQLite handle) used to kill the thread silently — the loop
+        # kept running while the backlog grew with no signal.
+        class ExplodesOnce:
+            def __init__(self, inner):
+                self.inner = inner
+                self.exploded = False
+
+            def drain(self):
+                if not self.exploded:
+                    self.exploded = True
+                    raise RuntimeError("sqlite handle gone")
+                return self.inner.drain()
+
+        path = self._tmp_db()
+        log = EventLog(path, check_same_thread=False)
+        self.addCleanup(log.close)
+        add_events(log, 3)
+
+        t = FakeTransport()
+        bg = BackgroundPublisher(ExplodesOnce(TwinPublisher(log, t)), interval_seconds=0.05)
+        bg.start()
+        rep = bg.stop()
+
+        self.assertTrue(rep.ok)
+        self.assertEqual(len(t.all_sent), 3, "one bad cycle must not stop delivery forever")
+
     def test_buffers_when_server_down_then_recovers(self):
         path = self._tmp_db()
         log = EventLog(path, check_same_thread=False)

@@ -58,44 +58,32 @@ public class SensorSimulator : BackgroundService
         var humidityValue = 65 + _random.Next(-5, 10); // 60-75% RH
         var co2Value = 600 + _random.Next(-100, 200); // 500-800 ppm
 
+        // Contract shape (docs/twin-schema.md): type "reading", payload.sensor = metric
+        // name from the registry, canonical units, quality tag. The simulator must speak
+        // the same dialect as the real edge, or the dashboard gets trained on fiction.
         var events = new List<TwinEvent>
         {
-            new()
-            {
-                Ts = now.ToString("O"),
-                CultivationId = cultivationId,
-                Type = "sensor_reading",
-                Payload = $$"""{"sensorId":"temp-01","value":{{tempValue}},"unit":"celsius"}""",
-                ReceivedAtUtc = now
-            },
-            new()
-            {
-                Ts = now.ToString("O"),
-                CultivationId = cultivationId,
-                Type = "sensor_reading",
-                Payload = $$"""{"sensorId":"humidity-01","value":{{humidityValue}},"unit":"percent"}""",
-                ReceivedAtUtc = now
-            },
-            new()
-            {
-                Ts = now.ToString("O"),
-                CultivationId = cultivationId,
-                Type = "sensor_reading",
-                Payload = $$"""{"sensorId":"co2-01","value":{{co2Value}},"unit":"ppm"}""",
-                ReceivedAtUtc = now
-            }
+            Reading(now, cultivationId, "air_temperature", tempValue, "C"),
+            Reading(now, cultivationId, "air_humidity", humidityValue, "%"),
+            Reading(now, cultivationId, "co2", co2Value, "ppm")
         };
 
-        // Simulate an occasional command (1 in 10 chance)
+        // Simulate an occasional command (1 in 10 chance) — contract command payload.
         if (_random.Next(0, 10) == 0)
         {
-            var commandType = new[] { "start-irrigation", "increase-ventilation", "adjust-lighting" }[_random.Next(3)];
+            var open = _random.Next(2) == 0;
             events.Add(new TwinEvent
             {
                 Ts = now.ToString("O"),
                 CultivationId = cultivationId,
                 Type = "command",
-                Payload = $$"""{"domain":"climate","command_type":"{{commandType}}","parameter":"auto"}""",
+                Payload = JsonSerializer.Serialize(new
+                {
+                    domain = "irrigation",
+                    command_type = open ? "valve.open" : "valve.close",
+                    actuator = "water_valve",
+                    command = open ? "open" : "close"
+                }),
                 ReceivedAtUtc = now
             });
         }
@@ -105,4 +93,14 @@ public class SensorSimulator : BackgroundService
 
         _logger.LogDebug("Generated {count} sensor readings", events.Count);
     }
+
+    private static TwinEvent Reading(DateTimeOffset now, string cultivationId, string metric, int value, string unit) =>
+        new()
+        {
+            Ts = now.ToString("O"),
+            CultivationId = cultivationId,
+            Type = "reading",
+            Payload = JsonSerializer.Serialize(new { sensor = metric, value, unit, quality = "ok" }),
+            ReceivedAtUtc = now
+        };
 }

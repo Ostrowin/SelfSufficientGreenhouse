@@ -37,11 +37,12 @@ Komponenty w nagłówkach `###` odpowiadają podsystemom z `architecture.md`.
 > Zasada: najpierw kontrakt i bramki (tanie dziś, bardzo drogie po Fazie 4), potem trwałość
 > danych, potem sprzęt. Szczegóły każdego zadania w sekcjach niżej.
 
-1. **Kontrakt schematu** — napraw rozjazd `reading`/`sensor` → relacja metryka↔urządzenie
-   w `docs/twin-schema.md` → złoty test kontraktu (Python + .NET). *Blokuje:* dashboard na
-   realnych danych, reguły freeze/overheat Strażnika, sensowną Fazę 4.
-2. **Bramki repo** — GitHub Actions (edge `unittest` + `dotnet test` + test kontraktu z pkt 1),
-   `.gitattributes`; **LICENSE** niezależnie i od ręki.
+1. **Kontrakt schematu** — ✅ rozjazd naprawiony i ✅ złoty test kontraktu po obu stronach
+   (2026-07-11). **Zostaje:** relacja metryka↔urządzenie w `docs/twin-schema.md` — to ona
+   odblokowuje reguły freeze/overheat Strażnika (decyzja o kształcie: patrz lista decyzji).
+2. **Bramki repo** — GitHub Actions **pominięte decyzją właściciela (2026-07-11)**; zamiast
+   tego lokalna bramka `./check.ps1` (edge + serwer + test kontraktu) przed każdym pushem.
+   Zostają: `.gitattributes`; **LICENSE** od ręki (wymaga wyboru licencji — lista decyzji).
 3. **Trwałość danych na serwerze** — migracje EF zamiast `EnsureCreated`, idempotencja +
    kwarantanna ingestu, `LastReadingUtc` przy ingest, backup/restore `twin.db`, poprawki
    `summary`. *Termin:* zanim realny sprzęt zapisze historię do zachowania (wyzwalacz 3 DEC-007).
@@ -66,10 +67,10 @@ Komponenty w nagłówkach `###` odpowiadają podsystemom z `architecture.md`.
 - [x] Krawędź: magazyn zdarzeń na SQLite (`twin/event_log.py`), tylko dopisywanie (bez UPDATE/DELETE)
 - [x] Serwer: encja `TwinEvent` + `TwinDbContext` (EF Core) z tym samym schematem
 - [x] Spisz kontrakt schematu w jednym miejscu (`docs/twin-schema.md`), żeby krawędź i serwer się nie rozjechały
-- [ ] 🐛 **Napraw rozjazd schematu odczytów** (przegląd architektury 2026-07, szczegóły: `docs/reviews/archive/2026-07-11-architecture-review.md` §9.1) — kontrakt/krawędź mówią `reading`+`payload.sensor`, reszta dryfuje; z realną krawędzią selektor metryk/wykres/renderer odczytów są puste. Kroki:
-  - [ ] `SeedData` + `SensorSimulator`: emitują kontraktowe `reading`+`sensor` (najlepiej przez tę samą ścieżkę DTO, którą waliduje ingest)
-  - [ ] Dashboard `Twin.razor` + `EventRow` + klucze resx (`EventType.sensor_reading` → `reading`): czytają `reading`+`payload.sensor`
-  - [ ] `TimeSeriesQueryService`: klucz `sensor_id` → kontraktowy `sensor` (albo od razu usunięcie — patrz „naprawić albo usunąć" w Fazie 1)
+- [x] 🐛 **Napraw rozjazd schematu odczytów** (przegląd architektury 2026-07, szczegóły: `docs/reviews/archive/2026-07-11-architecture-review.md` §9.1) — **naprawione 2026-07-11**, cały łańcuch mówi kontraktowym `reading`+`payload.sensor` z kanonicznymi metrykami (`air_temperature`/`air_humidity`/`co2` dopisane do rejestru) i jednostkami (`C`/`%`/`ppm`); testy serwera 69/69 zielone. *Uwaga: stary dev `twin.db` ma jeszcze wiersze w starym dialekcie — skasuj plik, seed odtworzy dane kontraktowo.*
+  - [x] `SeedData` + `SensorSimulator`: emitują kontraktowe `reading`+`sensor`+`quality` (payloady budowane typowo przez `JsonSerializer`, nie interpolacją stringów; komendy symulatora też w kształcie kontraktu `domain`/`command_type`/`actuator`/`command`)
+  - [x] Dashboard `Twin.razor` + `EventRow` + klucze resx (`EventType.reading`): czytają `reading`+`payload.sensor`; bonus — `EventRow` pokazuje znacznik `[fault]`/`[stale]` przy odczytach o jakości ≠ ok (z testami)
+  - [x] `TimeSeriesQueryService`: klucz `sensor_id` → kontraktowy `sensor` (serwis dalej niewystawiony — „naprawić albo usunąć" w Fazie 1 zostaje w mocy)
 - [ ] Zdefiniuj w `docs/twin-schema.md` relację **nazwa metryki ↔ id urządzenia** — `reading.sensor` (np. `soil_temperature`) to inna przestrzeń nazw niż `SensorMetadata.SensorId` (np. `temp-01`); serwerowy Strażnik porównuje jedno z drugim, więc reguły freeze/overheat nie odpalą na żadnych danych
 - [ ] Ujednolić format znaczników czasu: krawędź wysyła naiwne ISO bez strefy (sekundy), serwer pisze `"O"` z offsetem; `Ts` to TEXT porównywany leksykograficznie — działa tylko przy jednym formacie (docelowo UTC z offsetem)
 
@@ -94,7 +95,7 @@ Komponenty w nagłówkach `###` odpowiadają podsystemom z `architecture.md`.
 - [x] `git init`, gałąź `main`, push na GitHub
 - [x] Root `.gitignore` (Python, `bin/obj`, `*.db`, ustawienia lokalne)
 - [x] Rozwiązanie/udokumentowanie podatności NU1903 (pin SQLite; OpenApi opisany)
-- [ ] GitHub Actions: build + testy edge (`python -m unittest`) i serwera (`dotnet test`) na push/PR
+- [x] Lokalna bramka `check.ps1` (root repo): edge `unittest` + serwer `dotnet test` (w tym test kontraktu po obu stronach), czerwona = nie pushuj — zweryfikowana, 31+72 zielone. **GitHub Actions pominięte decyzją właściciela (2026-07-11)** — wrócić do zdalnego CI, jeśli pojawią się kontrybutorzy/PR-y albo maszyn deweloperskich będzie więcej niż jedna
 - [ ] `.gitattributes` (`* text=auto`) — normalizacja końców linii (CRLF/LF)
 - [ ] **LICENSE** (+ krótki CONTRIBUTING) — bez pliku licencji projekt formalnie nie jest open-source
 - [ ] Przywróć `RUNNING_ON_PI.md` (dodany w 7d7ab17, przypadkowo usunięty w 41989fb — odzyskać z historii gita)
@@ -106,7 +107,8 @@ Komponenty w nagłówkach `###` odpowiadają podsystemom z `architecture.md`.
 - [x] Uruchomienie symulacji 7 dni (scenariusz `normal` i `stuck-valve`) + weryfikacja logu Bliźniaka
 - [x] Smoke test serwera (POST → summary → events przez `curl`)
 - [x] Test integracyjny: krawędź publikuje → serwer ingest → `summary` zgadza się z lokalnym logiem (4073/4073, live)
-- [~] Test kontraktu schematu: to samo zdarzenie parsuje się identycznie po stronie Python i .NET (command wyrównany do `domain`/`command_type`; kontrakt spisany w `docs/twin-schema.md`, brak jeszcze automatycznego testu cross-language) — **priorytet podniesiony po odkryciu rozjazdu schematu** (patrz sekcja Bliźniaka wyżej): jeden złoty plik JSON konsumowany przez `unittest` i xUnit; seed/symulator emitują przez tę samą ścieżkę DTO co ingest
+- [x] **Test kontraktu schematu (złoty plik)** — zrobione 2026-07-11: `docs/twin-schema.examples.json` (po jednym zdarzeniu na typ) przypięty testami po obu stronach. Edge: `tests/test_contract.py` — fabryki → `EventLog` → outbox → `_to_wire` musi dać dokładnie złote kształty. Serwer: `SchemaContractTests` — deserializacja do DTO ingestu bez strat + realny pipeline (POST 6/6 accepted, 0 vetoed → GET round-trip, payloady nienaruszone; komendy mogą zyskać tylko `_verdict`). 31 testów edge + 72 serwera zielone. Bramkę uruchamia `./check.ps1` przed każdym pushem (GitHub CI pominięte decyzją — patrz Repo/DevOps)
+- [x] Testy jednostkowe `ControlLoop` + `IrrigationRule` (`tests/test_loop.py`): multi-metryki → osobne `reading` per metryka, decyzja z powodem (wyjaśnialność), kontraktowe pola komendy (`domain`/`command_type`), aktuacja tylko przy zmianie stanu, weto Strażnika ostateczne, brak `soil_moisture` → wyjątek; histereza reguły + walidacja progów. 27 testów edge zielonych — siatka pod nadchodzącą przebudowę pętli (quality, crash-safety)
 
 ---
 
@@ -128,11 +130,11 @@ Komponenty w nagłówkach `###` odpowiadają podsystemom z `architecture.md`.
 - [ ] Napisz `GpioValve`/`GpioPump` (sterowanie przekaźnikiem/MOSFET GPIO) implementujący `Actuator`
 - [~] Oznacz jakość odczytu (`ok`/`stale`/`fault`) — `ModbusSoilSensor` taguje `fault` przy błędzie odczytu/braku metryki; zostaje `stale` po wieku próbki i sanity-check zakresu
 - [ ] Warstwa konfiguracji: port/prędkość szeregowa, adres Modbus, mapa rejestrów, piny GPIO aktuatorów w jednym pliku (`config.json`)
-- [ ] Walidacja `config.json` przy starcie: brakujący/błędny klucz = czytelny błąd zamiast `KeyError` w trakcie pracy (pod systemd inaczej grozi cichy crash-loop)
+- [x] Walidacja `config.json` przy starcie — zrobione 2026-07-12: `run.py` sprawdza wymagane klucze (lista `REQUIRED_CONFIG`) i kończy czytelnym komunikatem; `rule_from_config` waliduje kształt progów (testy w `test_rule.py`)
 - [ ] `run.py`: nie kasować `twin.db` na starcie poza trybem symulacji (dziś kasuje zawsze — na realnym Pi to utrata całej historii)
 - [ ] Dyscyplina zegara: Pi bez RTC, a porządek zdarzeń, reset dziennego limitu wody i staleness zależą od zegara — zdefiniuj zachowanie przy braku NTP
 - [ ] Filtr wiarygodności odczytów przed decyzją: zakres fizyczny + mediana/„k kolejnych" odczytów — pojedynczy zakłócony pomiar nie może otworzyć zaworu (dziś decyzja zapada na jednym odczycie; uzupełnia wykrywanie dryfu z Fazy 2)
-- [ ] Logowanie na krawędzi: `logging` zamiast `print` (poziomy, rotacja, błędy transportu/sterownika do pliku) — bez tego diagnostyka po awarii na Pi jest niemożliwa
+- [x] Logowanie na krawędzi — zrobione 2026-07-12: `logging` z poziomami + opcjonalny `--log-file` (RotatingFileHandler 3×1MB); publisher loguje awarie/odzyskanie **tylko przy zmianie stanu** (długa przerwa = 2 linie, nie tysiące); podsumowanie symulacji celowo zostaje na `print` (raport CLI)
 - [ ] Monitoring kondycji Pi: undervoltage/throttling (`vcgencmd get_throttled`), wolne miejsce na karcie, temperatura CPU — logowane do Twina jako zdarzenia diagnostyczne
 - [ ] Ochrona karty SD: commit wsadowy na tick zamiast per zdarzenie, rozważ log2ram/overlayfs; spisz procedurę odtworzenia Pi (flash + config + resync z serwera)
 - [ ] Retencja lokalnego Twina: po potwierdzonej publikacji (watermark) przycinaj zdarzenia starsze niż N dni — karta się zapełni; lokalny log to bufor, pełna niezmienna historia mieszka na serwerze (wymaga najpierw backupu serwera — patrz Server DB/API)
@@ -147,19 +149,20 @@ Komponenty w nagłówkach `###` odpowiadają podsystemom z `architecture.md`.
 - [x] Blokady programowe: maks. czas ciągłej pracy, brak wzrostu wilgotności, limit dzienny (z Fazy 0)
 - [ ] Przenieś Strażnika na sprzęt: force-close realnie zamyka zawór/pompę
 - [ ] **Sprzętowy interlock odcinający pompkę przy braku wody** (pływak/poziom → fizyczne odcięcie zasilania pompy, niezależne od software'u)
-- [ ] Zdefiniowany stan bezpieczny przy utracie czujnika (jakość `fault` → zawory zamknięte) — pętla dziś **ignoruje** `quality` (`_moisture()` w `loop.py`); konkretnie: pełna awaria sondy daje `soil_moisture=0.0 (fault)`, reguła widzi 0.0 < próg i **chce podlewać** — ratuje dopiero no-rise po ~15 min lania wody
+- [x] Zdefiniowany stan bezpieczny przy utracie czujnika — zrobione 2026-07-12: `quality != ok` (fault **i** stale) → zawór zamknięty, `safety_event(sensor_fault)`, żadnej decyzji na niezaufanych danych; testy `TestSafeState` w `test_loop.py`
 - [ ] Zdefiniowane zachowanie przy utracie zasilania (zawór normalnie-zamknięty / watchdog) + jednostka systemd (auto-restart procesu po crashu)
-- [ ] Zatrzask usterki + wymóg interwencji człowieka (jak w symulacji), zapis `safety_event` — **zatrzask musi przetrwać restart** (dziś `fault_latched` żyje tylko w pamięci procesu; reboot po cichu kasuje wymóg interwencji)
+- [x] Zatrzask usterki przetrwa restart — zrobione 2026-07-12: `SafetyGuardian.snapshot()/restore()` + persystencja w `kv_state` po każdym ticku; testy `TestSnapshotRestore` (zatrzask, budżet dzienny, rollover dnia). Na sprzęcie zostaje: force-close realnie zamyka zawór (pozycja wyżej)
 - [~] Walidacja komend po stronie serwera przed persystencją (`SafetyGuardianService` — weto/allow)
 - [ ] `_verdict` poza payloadem zdarzenia (osobna kolumna/zdarzenie) — ingest nie może wzbogacać historycznego payloadu; append-only znaczy append-only
 - [ ] Zakres serwerowej walidacji: dziś „wetuje" komendy z telemetrii, czyli akcje **już wykonane** przez krawędź (bez efektu fizycznego, myli liczniki accepted/vetoed) — docelowo pre-walidacja komend **serwer→edge** (W-control), a dla telemetrii tylko obserwacja/alerty
 - [ ] Silnik reguł DB Strażnika rozumie tylko `allowed_commands`; warunek `maxTemp` seedowanej reguły jest po cichu ignorowany, a dashboard pokazuje ją jako egzekwowaną — zaimplementować albo usunąć
-- [ ] **Bezpieczny start (safe boot):** po restarcie stan fizyczny aktuatorów nieznany — na starcie wymuś zamknięcie wszystkich; odtwórz `volume_today_l` z Twina (dziś licznik dzienny żyje w pamięci → pętla crash-restart mogłaby omijać dzienny limit); zatrzask usterki — patrz wyżej
-- [ ] Crash-safety pętli: nieobsłużony wyjątek w `tick()` nie może zostawić otwartego zaworu — `try/finally` z force-close przy padnięciu procesu sterowania
+- [x] **Bezpieczny start (safe boot)** — zrobione 2026-07-12: `loop.safe_boot()` wymusza zamknięcie aktuatorów na starcie (log tylko gdy coś realnie zamknął); `run.py --resume` odtwarza stan Strażnika (`volume_today_l`, zatrzask, dzień) z tabeli `kv_state` Twina; zweryfikowane e2e — zatrzask ze scenariusza stuck-valve przetrwał restart
+- [x] Crash-safety pętli — zrobione 2026-07-12: `tick()` łapie każdy wyjątek → `emergency_close()` (najpierw zawór, potem best-effort log `crash_safety`) → re-raise; test `TestCrashSafety`
 - [ ] Interlock odwrotny: wilgotność rośnie (albo przepływ > 0) przy zaworze **zamkniętym** ⇒ zespawany przekaźnik / zaklinowany zawór → alarm; no-rise łapie dziś tylko kierunek „otwarty bez efektu"
 - [ ] Weryfikacja skutku komendy na sprzęcie: `command_result.ok` jest dziś zawsze `true` — readback stanu GPIO/przepływu zamiast optymizmu (roadmapa Fazy 1: „confirm command effect via telemetry")
 - [ ] Sprzętowy watchdog Pi: `/dev/watchdog` + systemd `WatchdogSec` z heartbeatem z pętli — restart także przy zawieszeniu (samo systemd łapie tylko crash procesu)
 - [x] 🐛 FIX: `SafetyGuardianService` wetował każdą komendę przez nieprzetłumaczalne zapytanie EF (`GetStaleSensorsAsync`, `DateTimeOffset <`). Porównanie dat przeniesione do pamięci; zweryfikowane e2e (`_verdict: allowed:true`).
+- [x] 🐛 FIX (2026-07-12): `ExtractJsonValue<double?>` porównywał `typeof(T)` z `typeof(double)` — dla nullable to zawsze fałsz, więc reguły **EC cap / pH bounds / duration limit / dry-run nigdy nie wetowały** (weryfikowano tylko ścieżkę allow). Naprawione przez `Nullable.GetUnderlyingType`; wykryte przez nowe `ServerPathTests`, 4 testy parametryzowane pilnują wet
 - [x] 🐛 FIX: `GetLatestSensorReadingAsync` porównywał ID czujnika z całym JSON-em payloadu (`sensorIds.Contains(e.Payload)`) → reguły freeze/overheat nigdy nie odpalały. Teraz skanuje ostatnie odczyty od najnowszych i dopasowuje `payload.sensor` w pamięci (SQLite/EF nie tłumaczy tego zapytania). Build zielony.
 
 ### Łączność Edge ↔ Server (telemetria)
@@ -168,11 +171,11 @@ Komponenty w nagłówkach `###` odpowiadają podsystemom z `architecture.md`.
 - [x] Przenieś publikację poza wątek pętli sterowania (`BackgroundPublisher` — osobny wątek + osobne połączenie SQLite; zweryfikowane: martwy serwer → 0 wysłanych, wszystko zbuforowane, pętla dokończona)
 - [ ] Ujednolić port edge↔serwer: `config.json` krawędzi zakłada `5080`, serwer startuje na `5192` (launchSettings) — świeży klon z `run.py --publish` nie trafi w serwer bez ręcznego `--urls`
 - [ ] Postaw broker MQTT (Mosquitto) — lokalnie w sieci szklarni
-- [ ] Zaimplementuj `MqttTransport` (`paho-mqtt`) — ten sam publisher, tolerancja przerywanej łączności
-- [ ] Subskrybent MQTT na serwerze (`MQTTnet`) lejący do tej samej ścieżki persystencji co REST ingest
+- [x] `MqttTransport` (`paho-mqtt`, QoS 1, lazy import — symulacja zostaje stdlib-only) — zrobione 2026-07-12; `run.py --publish --transport mqtt`; testy z fake-klientem (`test_transport.py`); `requirements.txt` dodany
+- [x] Subskrybent MQTT na serwerze — zrobione 2026-07-12: `MqttIngestService` (MQTTnet managed client, sesja trwała `CleanSession=false` → broker kolejkuje przy niedostępności serwera) leje do **tej samej ścieżki** co REST: wspólny `TelemetryIngestService` (walidacja + Strażnik + zapis wyciągnięte z endpointu). Domyślnie `Mqtt:Enabled=false` — próba na żywo czeka na brokera (pozycja wyżej)
 - [ ] Idempotencja ingestu (dedup po id/`ts`) → dostarczenie exactly-once (dziś at-least-once) — uwaga: przy sondzie wielometrykowej `ts` z dokładnością do sekundy koliduje; klucz musi zawierać też metrykę (`payload.sensor`) albo id zdarzenia nadany na krawędzi
 - [ ] Kwarantanna zdarzeń odrzuconych przy ingest: walidacja robi dziś `continue`, krawędź widzi 200 i przesuwa watermark → zdarzenie znika bez śladu po obu stronach; do tego ostrzeżenie publishera, gdy `accepted+vetoed` < liczby wysłanych
-- [ ] Wątek publishera: łap **wszystkie** wyjątki (dziś wyjątek inny niż `TransportError` — np. błąd SQLite — zabija wątek po cichu: pętla działa dalej, a zaległość rośnie bez żadnego sygnału); metryka zaległości + alarm przy narastaniu
+- [x] Wątek publishera: catch-all — zrobione 2026-07-12: cykl w `try/except Exception` z `log.exception`, wątek przeżywa wszystko (test `test_thread_survives_a_non_transport_exception`); zaległość widoczna w logu przy zmianie stanu. Alarm przy narastaniu → razem z kanałem powiadomień (Faza 2)
 - [ ] TLS + uwierzytelnianie na brokerze (nie zostawiaj otwartego MQTT)
 
 ### Server DB / API
@@ -180,13 +183,13 @@ Komponenty w nagłówkach `###` odpowiadają podsystemom z `architecture.md`.
 - [~] Zapytania czasowe po historii (`TimeSeriesQueryService`) — kod istnieje, ale jest niewystawiony i z błędami; patrz „naprawić albo usunąć" niżej
 - [x] Endpoint statusu urządzenia/łączności (kiedy krawędź ostatnio się odezwała) — `/api/health/status` zwraca `database.lastEventReceivedUtc`; dashboard surfacuje to jako wskaźnik Online/Edge cichy/Offline (`ConnectionStatus`, próg 5 min) — zweryfikowane na żywo
 - [ ] Aktualizuj `SensorMetadata.LastReadingUtc` przy ingest — bez tego stale/health czujników odzwierciedla tylko seed (a reguła 4 Strażnika i `/api/sensors/stale` to fikcja na realnych danych)
-- [ ] `summary.LatestMoisture` filtruje po `payload.sensor == "soil_moisture"` (dziś ostatni **dowolny** odczyt — po RS485 potrafi zwrócić pH/EC; luka §7.3 planu); przy okazji `lastSafetyReason` czyta `reason`, a serwerowe safety_eventy piszą `reasons[]`
-- [ ] `TimeSeriesQueryService`: naprawić albo usunąć **przed** wystawieniem endpointu — kubełki liczone w złych jednostkach (ticks ÷ ms → 10 000× za małe, rekonstrukcja startu przepełnia `DateTime`), `GroupBy` po lokalnej metodzie nieprzetłumaczalne przez EF (wyjątek połknięty przez `catch` → cicho pusty wynik), klucz `sensor_id` niezgodny z kontraktem
-- [ ] Testy ścieżki, którą uderzy sprzęt: ingest/walidacja, `SafetyGuardianService`, rejestr czujników (dziś testy serwera kryją głównie dashboard)
+- [x] `summary.LatestMoisture` filtruje po `payload.sensor == "soil_moisture"` + `lastSafetyReason` czyta `reason` **i** `reasons[]` — zrobione 2026-07-12, testy w `ServerPathTests` (scenariusz: nowszy odczyt pH nie podmienia wilgotności)
+- [x] `TimeSeriesQueryService` naprawiony (przepisany na ~100 linii): kubełki liczone w ticks (test: avg/min/max/count per kubełek), martwe metody (rollup ×10 000, nieprzetłumaczalne `GroupBy`, anomalie) usunięte; wystawiony `GET /api/cultivations/{id}/series` (metric/from/to/bucketMinutes), dashboard używa go do sparkline'a z fallbackiem na agregację client-side
+- [x] Testy ścieżki, którą uderzy sprzęt — zrobione 2026-07-12: `ServerPathTests` (walidacja ingestu, weta i przepuszczenia Strażnika, summary, serie, rejestr czujników, szklarnie/uprawy/profil). **Od razu się opłaciło:** wykryły, że reguły EC/pH/duration/dry-run nigdy nie odpalały (patrz FIX niżej)
 - [ ] Procedura backup/restore serwerowego `twin.db` — kopia serwera to jedyna pełna historia (krytyczne, zanim włączymy retencję lokalnego Twina na krawędzi)
 - [ ] Puste `catch {}` w `SafetyGuardianService`/`TimeSeriesQueryService`: błąd parsowania loguj i traktuj fail-safe (jak `fault`), nie jako „brak danych → reguła przechodzi"
 - [ ] Limit rozmiaru batcha na `POST /api/telemetry/events` — dziś walidowane jest tylko „niepusty"; dowolnie duża tablica na otwartym ingest to darmowy wektor DoS (edge i tak wysyła po 200)
-- [ ] `GET /api/cultivations` — lista upraw (destylowana z eventów); dashboard ma dziś uprawę na sztywno z `Dashboard:DefaultCultivationId` (luka §7 planu), a mapa rządków z DEC-006 bez listy nie powstanie
+- [x] `GET /api/cultivations` — zrobione 2026-07-12: lista scala zadeklarowane metadane (tabela `cultivations`) z licznikami zdarzeń; do tego `GET /{id}`, `POST /` (rejestracja metadanych), `PUT /{id}/profile` (przypięcie profilu — luka §7 planu domknięta) oraz encje `Greenhouse`/`Cultivation` + `/api/greenhouses` (DEC-006 krok 1). **Uwaga: nowe tabele + `EnsureCreated` = skasuj deweloperski `twin.db` serwera**
 - [ ] `ReplacedByProfileId` przy update profilu wskazuje własne `Id` (zero informacji o następcy) — wskazuj `(Id, Version)` nowej wersji albo usuń pole
 
 ### QA / Testy — Faza 1
@@ -213,22 +216,22 @@ Komponenty w nagłówkach `###` odpowiadają podsystemom z `architecture.md`.
 - [ ] Wykrywanie dryfu/awarii czujnika: sanity-check zakresu, wiek próbki, flaga jakości
 
 ### Climate Control System — druga pętla (chłodzenie ≥ grzanie)
-- [ ] `Climate` domain controller: utrzymanie temperatury/wilgotności względem progów
-- [ ] Sterowanie wentylatorem/wietrznikiem (przekaźnik GPIO)
+- [~] `Climate` domain controller — **działa na symulacji** (2026-07-12): `FanRule` (temp + wilgotność, osobna flaga `drying` dla Arbitra), `AirModel` (słońce/noc/wentylator/parowanie z podlewania), `SimAirSensor` emituje kontraktowe `air_temperature`/`air_humidity`; sekcja `climate` w `config.json` włącza drugą pętlę. Zostaje: realny sprzęt
+- [ ] Sterowanie wentylatorem/wietrznikiem (przekaźnik GPIO) — software gotowy (`SimFan` za seamem `Actuator`), czeka na sprzęt
 - [ ] **Automatyczne cieniowanie** (rolety / siatki cieniujące): aktuator + reguła progowa (temp/nasłonecznienie)
 - [ ] **Wymuszona wentylacja jako aktywne chłodzenie** (nie tylko wietrzenie) — na równi z grzaniem, obrona przed falą upałów
-- [ ] Histereza, by uniknąć oscylacji (jak w regule nawadniania)
+- [x] Histereza, by uniknąć oscylacji — zrobione: `FanRule` ma pasma dla temperatury i wilgotności (testy w `test_arbiter.py`)
 
 ### Control Orchestration / Arbiter — koordynator (NOWY, pojawia się przy 2. pętli)
-- [ ] Wprowadź Arbitra między Inteligencję a kontrolery domenowe
-- [ ] Reguła konfliktu: nawadnianie podnosi wilgotność vs klimat osusza — rozstrzyganie priorytetu
-- [ ] Sekwencjonowanie działań (nie odpalaj sprzecznych aktuatorów naraz)
+- [x] Wprowadź Arbitra — zrobione 2026-07-12: `control/arbiter.py`, polityka v0 celowo malutka; każda ingerencja logowana jako `decision(defer_irrigation)` z powodem (wyjaśnialność)
+- [x] Reguła konfliktu: nawadnianie vs klimat-osuszanie — zrobione: fan suszy (`drying`) ⇒ nowe podlewanie odroczone; trwające podlewanie kończy cykl histerezy (cięcie w pół cyklu = oscylacja). Test integracyjny dwóch pętli: konflikt rozwiązany bez thrashu (`TestTwoLoopsWithArbiter`)
+- [~] Sekwencjonowanie działań — częściowo: polityka „nie startuj sprzecznych naraz" pokrywa parę nawadnianie↔osuszanie; ogólne sekwencjonowanie dojdzie z kolejnymi aktuatorami (cieniowanie)
 - [ ] Egzekwowanie prostego budżetu energii jako polityki (bez osobnego podsystemu Energii jeszcze)
 
 ### Crop Intelligence Layer — reguły progowe (na razie deterministyczne)
-- [ ] Wynieś progi do konfiguracji per uprawa (jeszcze bez Profili Uprawy)
-- [ ] Progi zależne od pory dnia (np. inne nawadnianie w nocy)
-- [ ] Zapisuj `decision` z jawnym powodem (wyjaśnialność od początku)
+- [~] Wynieś progi do konfiguracji per uprawa — progi żyją w `config.json` (sekcja `rule`, buduje `rule_from_config`); „per uprawa" w pełni dojdzie przy wielu uprawach na jednym edge
+- [x] Progi zależne od pory dnia — zrobione 2026-07-12: `DayNightRule` (dwa zestawy + godziny), aktywny zestaw w powodzie decyzji (`[day]`/`[night]`); testy `test_rule.py`
+- [x] Zapisuj `decision` z jawnym powodem — od początku tak działa; teraz również decyzje wentylatora i odroczenia Arbitra niosą powód
 
 ### Alerting / User Interaction Layer
 - [ ] Wykrywanie warunków poza zakresem → zdarzenie alarmu w Bliźniaku
@@ -236,7 +239,7 @@ Komponenty w nagłówkach `###` odpowiadają podsystemom z `architecture.md`.
 - [ ] Endpoint/API listy aktywnych alarmów dla przyszłej mobilki
 
 ### QA / Testy — Faza 2
-- [ ] Test Arbitra: symuluj konflikt nawadnianie↔klimat → potwierdź brak oscylacji i poprawny priorytet
+- [x] Test Arbitra: konflikt nawadnianie↔klimat → brak oscylacji, poprawny priorytet, odroczenie widoczne w Bliźniaku (`test_arbiter.py::TestTwoLoopsWithArbiter`)
 - [ ] Test progów dobowych: zmiana pory → zmiana zachowania sterowania
 - [ ] Test wykrywania awarii czujnika: wstrzyknij dryf/zakres poza normę → flaga jakości + alarm
 - [ ] Test end-to-end wielu pętli przez kilka symulowanych dni bez fałszywych alarmów

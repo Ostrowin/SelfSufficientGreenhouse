@@ -52,6 +52,17 @@ class EventLog:
             )
             """
         )
+        # Small JSON key-value store for state that must survive a restart
+        # (e.g. the Safety Guardian's latched fault and daily water budget).
+        # Not part of the append-only event history — this is runtime state.
+        self.conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS kv_state (
+                name    TEXT    PRIMARY KEY,
+                value   TEXT    NOT NULL
+            )
+            """
+        )
         self.conn.commit()
 
     def append(self, event: Event) -> None:
@@ -105,6 +116,22 @@ class EventLog:
             (name, watermark),
         )
         self.conn.commit()
+
+    # --- restart-surviving runtime state ---------------------------------
+
+    def set_state_json(self, name: str, obj: dict) -> None:
+        self.conn.execute(
+            "INSERT INTO kv_state (name, value) VALUES (?, ?) "
+            "ON CONFLICT(name) DO UPDATE SET value = excluded.value",
+            (name, json.dumps(obj)),
+        )
+        self.conn.commit()
+
+    def get_state_json(self, name: str) -> dict | None:
+        row = self.conn.execute(
+            "SELECT value FROM kv_state WHERE name = ?", (name,)
+        ).fetchone()
+        return json.loads(row[0]) if row else None
 
     def close(self) -> None:
         self.conn.close()

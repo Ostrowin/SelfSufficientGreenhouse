@@ -24,7 +24,7 @@ Interlocks:
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 
 
 @dataclass
@@ -123,3 +123,25 @@ class SafetyGuardian:
         if self._day != t.date():
             self._day = t.date()
             self.volume_today_l = 0.0
+
+    # --- restart survival --------------------------------------------------
+    # A latched fault means "wait for a human" — a reboot must not clear it.
+    # The daily water budget must survive too, or a crash-restart loop could
+    # water past the daily cap. The loop persists this snapshot every tick.
+
+    def snapshot(self) -> dict:
+        return {
+            "fault_latched": self.fault_latched,
+            "fault_reason": self.fault_reason,
+            "volume_today_l": self.volume_today_l,
+            "day": self._day.isoformat() if self._day else None,
+        }
+
+    def restore(self, state: dict) -> None:
+        """Inverse of snapshot(). Day rollover needs no special handling here:
+        if the restored day is yesterday, the next review() resets the budget."""
+        self.fault_latched = bool(state.get("fault_latched", False))
+        self.fault_reason = str(state.get("fault_reason", ""))
+        self.volume_today_l = float(state.get("volume_today_l", 0.0))
+        day = state.get("day")
+        self._day = date.fromisoformat(day) if day else None

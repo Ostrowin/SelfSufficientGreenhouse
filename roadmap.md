@@ -5,10 +5,12 @@ Version: 0.1
 Organizing principle: each phase is a **rung on the autonomy ladder**, not a feature bucket. The test for every phase is the Golden Rule from `project.md`: *does it reduce the work required from the user?* User workload should fall monotonically from Phase 0 → 6.
 
 > **Where we are (2026-07):** Phase 0 is functionally complete on simulation — edge loop +
-> Guardian + local Twin, server ingest/API, read-only dashboard; its two open gates are the
-> cross-language schema-contract test and CI. Phase 1 has started on the simulation side
-> (multi-metric sensor seam, outbox publisher, hardware-free RS485 driver); real-hardware
-> bring-up awaits the DEC-005 probe. The near-term execution order lives in `ToDo.md`.
+> Guardian + local Twin, server ingest/API, read-only dashboard. The cross-language
+> schema-contract test guards both sides since 2026-07-11; remote CI was consciously
+> skipped — the gate is the local `check.ps1` run before every push. Phase 1 has started on
+> the simulation side (multi-metric sensor seam, outbox publisher, hardware-free RS485
+> driver); real-hardware bring-up awaits the DEC-005 probe. The near-term execution order
+> lives in `ToDo.md`.
 
 ---
 
@@ -26,7 +28,7 @@ Organizing principle: each phase is a **rung on the autonomy ladder**, not a fea
 
 **Key risks / unknowns:**
 
-- Getting the data model wrong here is the most expensive mistake in the whole roadmap — the Digital Twin (Phase 4) is only as good as the schema decided now. *This risk has already materialized once* (2026-07): the server's dev seed/simulator and the dashboard drifted into a second reading dialect while the edge followed the written contract. Lesson: the contract must be enforced by a cross-language test in CI, not by prose — fix tracked in `ToDo.md` Faza 0.
+- Getting the data model wrong here is the most expensive mistake in the whole roadmap — the Digital Twin (Phase 4) is only as good as the schema decided now. *This risk has already materialized once* (2026-07): the server's dev seed/simulator and the dashboard drifted into a second reading dialect while the edge followed the written contract. Lesson: the contract must be enforced by a cross-language test, not by prose — landed 2026-07-11 (`docs/twin-schema.examples.json`, pinned by both test suites; run `check.ps1` before every push).
 - Hardware/protocol fragmentation; connectivity reliability.
 - Zero user-visible value yet → adoption/motivation risk.
 
@@ -166,7 +168,7 @@ Organizing principle: each phase is a **rung on the autonomy ladder**, not a fea
 
 1. **Two axes are hiding in these seven phases.** Phases 1–2 advance *control* autonomy; Phases 3–4 advance *knowledge/learning*; Phases 5–6 fuse them. Naming this matters because Phase 3 (profiles) can proceed **partly in parallel** with Phase 2 rather than strictly after it.
 
-2. **Safety, failsafe, and observability are cross-cutting, not a phase.** A failsafe gap tolerated at Phase 2 becomes a whole-crop loss at Phase 6. Build them at every rung. The same holds for gates: CI running both test suites plus the schema contract test is itself a safety mechanism — every drift found in review recurred exactly where no gate existed.
+2. **Safety, failsafe, and observability are cross-cutting, not a phase.** A failsafe gap tolerated at Phase 2 becomes a whole-crop loss at Phase 6. Build them at every rung. The same holds for gates: an automated gate running both test suites plus the schema contract test (today the local `check.ps1`; remote CI if contributors appear) is itself a safety mechanism — every drift found in review recurred exactly where no gate existed.
 
 3. **Start capturing labeled outcomes before Phase 4.** The Digital Twin flywheel is the real moat, but it's worthless without ground-truth harvest data. Log outcomes even during the manual phases so Phase 4 doesn't start from N=0.
 

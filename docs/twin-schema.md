@@ -10,6 +10,9 @@ typed events; this schema is the one thing that is expensive to change later
 Sources this pins together:
 - edge: [`greenhouse/twin/events.py`](../greenhouse-edge/greenhouse/twin/events.py)
 - server: `TwinEvent` entity + ingest DTO in `greenhouse-server`
+- **executable form:** [`twin-schema.examples.json`](twin-schema.examples.json) — one golden
+  wire event per type, pinned by tests on both sides
+  (`greenhouse-edge/tests/test_contract.py` ⇄ server `SchemaContractTests`)
 
 ---
 
@@ -108,6 +111,7 @@ single RS485 probe (DEC-005) — hence they live here from the start.
 | `soil_k`           | `mg/kg`  | RS485 probe               | nutrient (later)       |
 | `air_temperature`  | `C`      | DHT22/SHT31 (Faza 2)      | climate                |
 | `air_humidity`     | `%`      | DHT22/SHT31 (Faza 2)      | climate                |
+| `co2`              | `ppm`    | CO₂ sensor (Faza 2, opc.) | climate                |
 
 The irrigation loop selects `soil_moisture` by name (`SOIL_MOISTURE` constant in
 `greenhouse/devices/sensor.py`); it ignores the other metrics for now but records
@@ -126,7 +130,9 @@ them all to the Twin.
    removing a key is a breaking change — don't.
 2. **New metric = new row in the registry above**, with a canonical name + unit.
 3. Update both sides (`events.py` and the server DTO/entity) in the same change,
-   and update this file. If the three disagree, this file wins.
+   and update this file **plus `twin-schema.examples.json`** — the golden examples
+   are enforced by tests in both codebases, so a one-sided change fails the other
+   side's suite. If the sources disagree, this file wins.
 4. **Every producer emits exactly this schema — including dev seeds and
    simulators.** A second "dev dialect" trains consumers (dashboard, services) on
    fiction and becomes a product bug. This happened once

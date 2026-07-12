@@ -15,9 +15,11 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 
-# The metric that drives the irrigation loop. Kept here so the loop and the
-# drivers agree on one name (matches the Twin schema contract, docs/twin-schema.md).
+# Canonical metric names — the loop and drivers must agree with the Twin
+# schema contract (docs/twin-schema.md, metric registry).
 SOIL_MOISTURE = "soil_moisture"
+AIR_TEMPERATURE = "air_temperature"
+AIR_HUMIDITY = "air_humidity"
 
 
 @dataclass
@@ -43,6 +45,19 @@ class SimMoistureSensor(Sensor):
 
     def read(self) -> list[Reading]:
         return [Reading(SOIL_MOISTURE, round(self._soil.moisture, 2), "%", "ok")]
+
+
+class SimAirSensor(Sensor):
+    """Reads air temperature + humidity straight from the simulated AirModel."""
+
+    def __init__(self, air) -> None:
+        self._air = air
+
+    def read(self) -> list[Reading]:
+        return [
+            Reading(AIR_TEMPERATURE, round(self._air.temperature, 2), "C", "ok"),
+            Reading(AIR_HUMIDITY, round(self._air.humidity, 2), "%", "ok"),
+        ]
 
 
 @dataclass

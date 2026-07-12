@@ -68,6 +68,48 @@ class TestMaxContinuousRuntime(unittest.TestCase):
         self.assertTrue(forced, "guardian should force-close after max continuous runtime")
 
 
+class TestSnapshotRestore(unittest.TestCase):
+    """Restart survival: a latched fault and the daily water budget live in
+    memory — snapshot/restore is what keeps a reboot from silently clearing
+    the 'wait for a human' state or the daily cap."""
+
+    def test_latched_fault_survives_a_restart(self):
+        old = make_guardian()
+        old.fault_latched = True
+        old.fault_reason = "stuck valve on day 3"
+
+        fresh = make_guardian()
+        fresh.restore(old.snapshot())
+
+        res = fresh.review(datetime(2026, 7, 4, 6, 0), 20.0, desired_open=True, dt_seconds=300)
+        self.assertFalse(res.final_open, "a reboot must not clear a latched fault")
+        self.assertEqual(fresh.fault_reason, "stuck valve on day 3")
+
+    def test_daily_budget_survives_a_restart(self):
+        t = datetime(2026, 7, 1, 6, 0, 0)
+        old = make_guardian(max_daily_volume_l=1.0, valve_flow_lpm=1.0)
+        old.review(t, 40.0, desired_open=True, dt_seconds=300)  # burns 5 L > 1 L cap
+
+        fresh = make_guardian(max_daily_volume_l=1.0, valve_flow_lpm=1.0)
+        fresh.restore(old.snapshot())
+
+        # Same day, after "reboot": the cap must still hold (else a crash-loop
+        # could water without limit).
+        res = fresh.review(t + timedelta(minutes=10), 39.0, desired_open=True, dt_seconds=300)
+        self.assertFalse(res.final_open)
+
+    def test_restored_budget_still_resets_on_a_new_day(self):
+        day1 = datetime(2026, 7, 1, 6, 0, 0)
+        old = make_guardian(max_daily_volume_l=1.0, valve_flow_lpm=1.0)
+        old.review(day1, 40.0, desired_open=True, dt_seconds=300)  # cap burned
+
+        fresh = make_guardian(max_daily_volume_l=1.0, valve_flow_lpm=1.0)
+        fresh.restore(old.snapshot())
+
+        res = fresh.review(day1 + timedelta(days=1), 39.0, desired_open=True, dt_seconds=300)
+        self.assertTrue(res.final_open, "day rollover after restore must reset the budget as usual")
+
+
 class TestMaxDailyVolume(unittest.TestCase):
     def test_veto_when_cap_reached(self):
         g = make_guardian(max_daily_volume_l=1.0, valve_flow_lpm=1.0)  # 1 L/min, cap 1 L

@@ -22,10 +22,13 @@ it exactly-once; until then duplicates are possible in that narrow window.
 from __future__ import annotations
 
 import json
+import logging
 import threading
 from dataclasses import dataclass
 
 from .transport import Transport, TransportError
+
+log = logging.getLogger(__name__)
 
 
 @dataclass
@@ -108,11 +111,24 @@ class BackgroundPublisher:
 
     def _run(self) -> None:
         while not self._stop.is_set():
-            self._drain_once()
+            try:
+                self._drain_once()
+            except Exception:
+                # The thread must survive anything — a silently dead publisher
+                # means the backlog grows with no signal (worse than a crash).
+                # TransportError is already handled inside publish_once; this
+                # catches the rest (e.g. a broken SQLite connection).
+                log.exception("publisher cycle failed; will retry next interval")
             self._stop.wait(self._interval)
 
     def _drain_once(self) -> None:
         rep = self._pub.drain()
+        # Log only on state change, so a long outage is two lines, not thousands.
+        if not rep.ok and self._last.ok:
+            log.warning("delivery failing, buffering locally: %s (%d events waiting)",
+                        rep.error, rep.buffered)
+        elif rep.ok and not self._last.ok:
+            log.info("delivery recovered (%d sent, backlog %d)", rep.sent, rep.buffered)
         self._total_sent += rep.sent
         self._last = rep
 
@@ -121,5 +137,8 @@ class BackgroundPublisher:
         self._stop.set()
         if self._thread is not None:
             self._thread.join(timeout=self._interval + 10.0)
-        self._drain_once()  # final catch-up, on the caller's thread (no overlap)
+        try:
+            self._drain_once()  # final catch-up, on the caller's thread (no overlap)
+        except Exception:
+            log.exception("final catch-up drain failed")
         return PublishReport(self._total_sent, self._last.ok, self._last.buffered, self._last.error)

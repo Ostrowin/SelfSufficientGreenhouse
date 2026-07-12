@@ -38,6 +38,21 @@ class SimValve(Actuator):
         return self._open and not self.stuck
 
 
+class SimFan(Actuator):
+    """On/off ventilation fan. `is_open` reads as "is running" — the Actuator
+    seam is a binary switch; the property name just leans towards valves."""
+
+    def __init__(self) -> None:
+        self._on = False
+
+    @property
+    def is_open(self) -> bool:
+        return self._on
+
+    def set(self, open_: bool) -> None:
+        self._on = open_
+
+
 # Later, on the real Pi:
 #
 # class GpioValve(Actuator):

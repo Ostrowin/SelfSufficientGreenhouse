@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Localization;
 using SSGreenhouse.Server.Contracts;
 using SSGreenhouse.Server.Endpoints;
+using SSGreenhouse.Server.Services;
 
 namespace SSGreenhouse.Server.Dashboard;
 
@@ -26,6 +27,25 @@ public sealed class GreenhouseApiClient(
     /// <summary>At-a-glance state of a single cultivation (plan §W1).</summary>
     public Task<ApiResponse<CultivationSummary>> GetCultivationSummaryAsync(string cultivationId, CancellationToken ct = default) =>
         GetAsync<CultivationSummary>($"/api/cultivations/{Uri.EscapeDataString(cultivationId)}/summary", ct);
+
+    /// <summary>Cultivation metadata: name, crop, greenhouse, pinned profile (DEC-006).</summary>
+    public Task<ApiResponse<CultivationListItem>> GetCultivationInfoAsync(string cultivationId, CancellationToken ct = default) =>
+        GetAsync<CultivationListItem>($"/api/cultivations/{Uri.EscapeDataString(cultivationId)}", ct);
+
+    /// <summary>Aggregated series for one metric — the chart source (plan §7.2, now real).</summary>
+    public Task<ApiResponse<List<SeriesBucket>>> GetSeriesAsync(
+        string cultivationId, string metric,
+        DateTimeOffset? from = null, DateTimeOffset? to = null, int bucketMinutes = 30,
+        CancellationToken ct = default)
+    {
+        var query = $"?metric={Uri.EscapeDataString(metric)}&bucketMinutes={bucketMinutes}";
+        if (from is { } f)
+            query += $"&from={Uri.EscapeDataString(f.UtcDateTime.ToString("O"))}";
+        if (to is { } t)
+            query += $"&to={Uri.EscapeDataString(t.UtcDateTime.ToString("O"))}";
+        return GetAsync<List<SeriesBucket>>(
+            $"/api/cultivations/{Uri.EscapeDataString(cultivationId)}/series{query}", ct);
+    }
 
     /// <summary>Active profiles for a crop, optional optimization-goal filter (plan §W3).</summary>
     public Task<ApiResponse<List<ProfileSummary>>> ListProfilesByCropAsync(

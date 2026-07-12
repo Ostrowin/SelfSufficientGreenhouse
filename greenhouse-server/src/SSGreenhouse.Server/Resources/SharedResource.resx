@@ -173,7 +173,9 @@
   <data name="Alerts.NoRules" xml:space="preserve"><value>Brak aktywnych reguł.</value></data>
   <data name="Alerts.RuleMeta" xml:space="preserve"><value>{0} · {1} · akcja: {2}</value></data>
 
-  <data name="EventType.sensor_reading" xml:space="preserve"><value>Odczyt</value></data>
+  <data name="Home.PinnedProfile" xml:space="preserve"><value>Profil uprawy: {0} (wersja {1})</value></data>
+
+  <data name="EventType.reading" xml:space="preserve"><value>Odczyt</value></data>
   <data name="EventType.command" xml:space="preserve"><value>Komenda</value></data>
   <data name="EventType.command_result" xml:space="preserve"><value>Wynik komendy</value></data>
   <data name="EventType.decision" xml:space="preserve"><value>Decyzja</value></data>

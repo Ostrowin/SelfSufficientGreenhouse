@@ -169,7 +169,9 @@
   <data name="Alerts.NoRules" xml:space="preserve"><value>No active rules.</value></data>
   <data name="Alerts.RuleMeta" xml:space="preserve"><value>{0} · {1} · action: {2}</value></data>
 
-  <data name="EventType.sensor_reading" xml:space="preserve"><value>Reading</value></data>
+  <data name="Home.PinnedProfile" xml:space="preserve"><value>Crop profile: {0} (version {1})</value></data>
+
+  <data name="EventType.reading" xml:space="preserve"><value>Reading</value></data>
   <data name="EventType.command" xml:space="preserve"><value>Command</value></data>
   <data name="EventType.command_result" xml:space="preserve"><value>Command result</value></data>
   <data name="EventType.decision" xml:space="preserve"><value>Decision</value></data>

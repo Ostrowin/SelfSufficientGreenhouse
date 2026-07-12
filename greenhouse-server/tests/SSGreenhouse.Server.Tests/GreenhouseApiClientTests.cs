@@ -50,7 +50,7 @@ public class GreenhouseApiClientTests
         Assert.True(result.IsSuccess);
         Assert.Equal(50, result.Data!.TotalEvents);
         Assert.Null(result.Data.LatestMoisture);
-        Assert.Equal(49, result.Data.CountsByType["sensor_reading"]);
+        Assert.Equal(49, result.Data.CountsByType["reading"]);
     }
 
     [Fact]
@@ -110,9 +110,9 @@ public class GreenhouseApiClientTests
 
         Assert.True(result.IsSuccess);
         var ev = Assert.Single(result.Data!);
-        Assert.Equal("sensor_reading", ev.Type);
+        Assert.Equal("reading", ev.Type);
         Assert.Equal(JsonValueKind.Object, ev.Payload.ValueKind);
-        Assert.Equal("temp-01", ev.Payload.GetProperty("sensorId").GetString());
+        Assert.Equal("air_temperature", ev.Payload.GetProperty("sensor").GetString());
     }
 
     // ---------- failure mapping ----------

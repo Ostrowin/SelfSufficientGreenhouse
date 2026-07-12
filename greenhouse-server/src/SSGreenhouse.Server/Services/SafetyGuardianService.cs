@@ -227,24 +227,33 @@ public class SafetyGuardianService
     }
 
     /// <summary>
-    /// Extract a value from a JSON payload by key.
+    /// Extract a value from a JSON payload by key. Callers pass nullable types
+    /// (double?, int?), so compare against the UNDERLYING type — comparing
+    /// typeof(double?) == typeof(double) is false, and that exact mistake once
+    /// made every payload-based rule (EC cap, pH bounds, duration, dry-run)
+    /// silently pass. Caught by ServerPathTests.
     /// </summary>
     private static T? ExtractJsonValue<T>(string json, string key)
     {
+        var type = Nullable.GetUnderlyingType(typeof(T)) ?? typeof(T);
         try
         {
             var elem = JsonSerializer.Deserialize<JsonElement>(json);
             if (elem.TryGetProperty(key, out var prop))
             {
-                if (typeof(T) == typeof(double) && prop.TryGetDouble(out var d))
+                if (type == typeof(double) && prop.TryGetDouble(out var d))
                     return (T?)(object)d;
-                if (typeof(T) == typeof(int) && prop.TryGetInt32(out var i))
+                if (type == typeof(int) && prop.TryGetInt32(out var i))
                     return (T?)(object)i;
-                if (typeof(T) == typeof(string))
+                if (type == typeof(string))
                     return (T?)(object)prop.GetString()!;
             }
         }
-        catch { }
+        catch (JsonException)
+        {
+            // Malformed payload — treated as "value absent"; the schema-level
+            // validation upstream is responsible for rejecting garbage.
+        }
 
         return default;
     }

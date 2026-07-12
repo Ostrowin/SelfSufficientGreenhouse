@@ -21,33 +21,53 @@ public class EventRowTests : LocalizedBunitContext
         Render<EventRow>(p => p.Add(x => x.Event, Event(type, payloadJson))).Markup;
 
     [Fact]
-    public void Sensor_reading_shows_sensor_value_and_pretty_unit()
+    public void Reading_shows_metric_value_and_pretty_unit()
     {
-        var markup = Render("sensor_reading", """{"sensorId":"temp-01","value":21,"unit":"celsius"}""");
+        // Contract shape (docs/twin-schema.md): payload.sensor = metric name.
+        var markup = Render("reading", """{"sensor":"air_temperature","value":21,"unit":"C","quality":"ok"}""");
 
         Assert.Contains("Odczyt", markup);
-        Assert.Contains("temp-01: 21 °C", markup);
+        Assert.Contains("air_temperature: 21 °C", markup);
     }
 
     [Theory]
-    [InlineData("celsius", "°C")]
-    [InlineData("percent", "%")]
+    [InlineData("C", "°C")]
+    [InlineData("%", "%")]
     [InlineData("ppm", "ppm")]
-    [InlineData("µS/cm", "µS/cm")]   // unknown units pass through verbatim
-    public void Sensor_reading_maps_units(string wireUnit, string displayed)
+    [InlineData("uS/cm", "uS/cm")]   // registry units pass through verbatim
+    public void Reading_maps_units(string wireUnit, string displayed)
     {
-        var markup = Render("sensor_reading", $$"""{"sensorId":"s","value":1,"unit":"{{wireUnit}}"}""");
+        var markup = Render("reading", $$"""{"sensor":"s","value":1,"unit":"{{wireUnit}}","quality":"ok"}""");
 
         Assert.Contains(displayed, markup);
     }
 
-    [Fact]
-    public void Command_shows_domain_type_and_parameter()
+    [Theory]
+    [InlineData("fault")]
+    [InlineData("stale")]
+    public void Reading_flags_non_ok_quality(string quality)
     {
-        var markup = Render("command", """{"domain":"climate","command_type":"start-irrigation","parameter":"auto"}""");
+        // A bad reading must be visible at a glance, never rendered like a healthy one.
+        var markup = Render("reading", $$"""{"sensor":"soil_moisture","value":0,"unit":"%","quality":"{{quality}}"}""");
+
+        Assert.Contains($"[{quality}]", markup);
+    }
+
+    [Fact]
+    public void Ok_quality_is_not_rendered_as_noise()
+    {
+        var markup = Render("reading", """{"sensor":"soil_moisture","value":41.3,"unit":"%","quality":"ok"}""");
+
+        Assert.DoesNotContain("[ok]", markup);
+    }
+
+    [Fact]
+    public void Command_shows_domain_and_command_type()
+    {
+        var markup = Render("command", """{"domain":"irrigation","command_type":"valve.open","actuator":"water_valve","command":"open"}""");
 
         Assert.Contains("Komenda", markup);
-        Assert.Contains("climate · start-irrigation (auto)", markup);
+        Assert.Contains("irrigation · valve.open", markup);
     }
 
     [Fact]
@@ -91,9 +111,9 @@ public class EventRowTests : LocalizedBunitContext
     [Fact]
     public void Missing_payload_fields_do_not_throw()
     {
-        var markup = Render("sensor_reading", """{}""");
+        var markup = Render("reading", """{}""");
 
-        Assert.Contains("?", markup);   // unknown sensor id
+        Assert.Contains("?", markup);   // unknown metric name
         Assert.Contains("—", markup);   // unknown value
     }
 }

@@ -1,0 +1,6 @@
+# The simulation and its tests are STANDARD LIBRARY ONLY — nothing here is
+# needed for `python run.py` or `python -m unittest`. Install extras only for
+# the feature that needs them:
+paho-mqtt>=2.0          # MqttTransport (`run.py --transport mqtt`)
+# pyserial>=3.5         # arrives with the RS485 soil probe (DEC-005)
+# minimalmodbus>=2.0    # arrives with the RS485 soil probe (DEC-005)

@@ -18,7 +18,7 @@
 
     private string Icon => Event.Type switch
     {
-        "sensor_reading" => "📈",
+        "reading" => "📈",
         "command" => "⚙️",
         "command_result" => "↩️",
         "decision" => "🧠",
@@ -39,8 +39,9 @@
 
     private string Detail => Event.Type switch
     {
-        "sensor_reading" => $"{Str("sensorId") ?? "?"}: {Num("value")}{Unit()}",
-        "command" => $"{Str("domain")} · {Str("command_type")}" + Param(),
+        // Contract (docs/twin-schema.md): payload.sensor = metric name; quality ok|stale|fault.
+        "reading" => $"{Str("sensor") ?? "?"}: {Num("value")}{Unit()}{Quality()}",
+        "command" => $"{Str("domain")} · {Str("command_type")}",
         "safety_event" => Reasons() ?? Str("reason") ?? Raw(),
         _ => Raw()
     };
@@ -62,16 +63,17 @@
         return null;
     }
 
-    private string Param()
+    // Anything other than a healthy reading must be visible at a glance.
+    private string Quality()
     {
-        var p = Str("parameter");
-        return string.IsNullOrWhiteSpace(p) ? "" : $" ({p})";
+        var q = Str("quality");
+        return q is null or "" or "ok" ? "" : $" [{q}]";
     }
 
     private string Unit()
     {
         var u = Str("unit");
-        return u switch { "celsius" => " °C", "percent" => " %", "ppm" => " ppm", null or "" => "", _ => $" {u}" };
+        return u switch { "C" => " °C", null or "" => "", _ => $" {u}" };
     }
 
     private string? Str(string name) =>

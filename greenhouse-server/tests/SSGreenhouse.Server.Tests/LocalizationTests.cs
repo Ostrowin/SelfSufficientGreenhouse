@@ -85,9 +85,9 @@ public class ResourceFileTests
 public class ComponentLocalizationTests : LocalizedBunitContext
 {
     private static EventView Reading() =>
-        new(1, "2026-07-09T14:59:09Z", "c1", "sensor_reading",
+        new(1, "2026-07-09T14:59:09Z", "c1", "reading",
             System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement>(
-                """{"sensorId":"temp-01","value":21,"unit":"celsius"}"""));
+                """{"sensor":"air_temperature","value":21,"unit":"C","quality":"ok"}"""));
 
     [Fact]
     public void Polish_is_the_default_culture()

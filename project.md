@@ -20,6 +20,10 @@ Every AI contributor should follow these principles:
 * Every major architectural decision should have a clear justification.
 * Every feature should support the project's mission.
 * Long-term maintainability is important, but avoid solving problems that do not yet exist.
+* **Write code for the programmer who reads it next.** Obvious beats clever: explicit
+  names, small units, one idea per function. Comment only where the code cannot speak
+  for itself — physical constraints, protocol quirks, units, the "why" of a non-obvious
+  choice. If following the code feels like solving a puzzle, simplify the code.
 
 ---
 
@@ -285,7 +289,9 @@ Rationale: sensors/actuators are physical and located; per-row cultivations make
 "assign a crop + profile + sensor to a place" natural and map straight onto the
 Phase-0 ontology (greenhouse/cultivation/crop/device) and Phase-3 Crop Profiles.
 
-Status: Proposed
+Status: Accepted — step 1 implemented 2026-07-12 (server model `Greenhouse` +
+`Cultivation`, REST API, profile↔cultivation pinning). Status map and the rich
+visual editor come later, per the "structural before pixel-geometry" scope.
 
 ---
 

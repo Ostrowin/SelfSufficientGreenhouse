@@ -1,4 +1,5 @@
 @page "/uprawa"
+@using System.Globalization
 @using System.Text.Json
 @inject GreenhouseApiClient Api
 @inject IConfiguration Config
@@ -26,7 +27,7 @@
         <h2>@L["Twin.MetricTrend"]</h2>
         @if (_sensorIds.Count > 0)
         {
-            <select @bind="_selectedSensor" @bind:after="StateHasChanged" class="select">
+            <select @bind="_selectedSensor" @bind:after="OnMetricChangedAsync" class="select">
                 @foreach (var s in _sensorIds)
                 {
                     <option value="@s">@s</option>
@@ -34,7 +35,7 @@
             </select>
         }
     </div>
-    <Sparkline Values="@SelectedSeries" Label="@_selectedSensor" Unit="@SelectedUnit" />
+    <Sparkline Values="@(_serverSeries ?? SelectedSeries)" Label="@_selectedSensor" Unit="@SelectedUnit" />
     <p class="chart-note">@L["Twin.ChartNote"]</p>
 </section>
 
@@ -72,7 +73,7 @@
 @code {
     // Types we offer as filters even before we've seen them (matches twin-schema).
     private static readonly string[] _knownTypes =
-        ["sensor_reading", "command", "command_result", "decision", "safety_event", "cultivation_started"];
+        ["reading", "command", "command_result", "decision", "safety_event", "cultivation_started"];
 
     private string _cultivationId = "";
     private List<EventView> _events = [];
@@ -82,6 +83,7 @@
     private int _limit = 100;
     private bool _loading = true;
     private string? _error;
+    private IReadOnlyList<double>? _serverSeries;
 
     protected override async Task OnInitializedAsync()
     {
@@ -104,6 +106,7 @@
             _events = response.Data;
             _error = null;
             RebuildSensorList();
+            await LoadSeriesAsync();
         }
         else
         {
@@ -112,11 +115,38 @@
         _loading = false;
     }
 
+    private async Task OnMetricChangedAsync() => await LoadSeriesAsync();
+
+    // Prefer server-side aggregation (/series — real buckets, unlimited history);
+    // fall back to the client-side series from loaded events when it fails.
+    private async Task LoadSeriesAsync()
+    {
+        _serverSeries = null;
+        if (_selectedSensor == "")
+            return;
+
+        var stamps = _events.Select(e => ParseTs(e.Ts)).Where(t => t is not null).Select(t => t!.Value).ToList();
+        if (stamps.Count == 0)
+            return;
+
+        var response = await Api.GetSeriesAsync(
+            _cultivationId, _selectedSensor,
+            from: stamps.Min(), to: stamps.Max().AddMinutes(1), bucketMinutes: 30);
+        if (response.IsSuccess && response.Data is { Count: > 1 } buckets)
+            _serverSeries = buckets.Select(b => b.Avg).ToList();
+    }
+
+    private static DateTimeOffset? ParseTs(string ts) =>
+        DateTimeOffset.TryParse(ts, CultureInfo.InvariantCulture,
+            DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var parsed)
+            ? parsed : null;
+
     private void RebuildSensorList()
     {
+        // Contract (docs/twin-schema.md): type "reading", payload.sensor = metric name.
         _sensorIds = _events
-            .Where(e => e.Type == "sensor_reading")
-            .Select(e => Str(e.Payload, "sensorId"))
+            .Where(e => e.Type == "reading")
+            .Select(e => Str(e.Payload, "sensor"))
             .Where(s => s is not null)
             .Select(s => s!)
             .Distinct()
@@ -127,10 +157,10 @@
             _selectedSensor = _sensorIds.FirstOrDefault() ?? "";
     }
 
-    // Chronological values (events come newest-first → reverse) for the chosen sensor.
+    // Chronological values (events come newest-first → reverse) for the chosen metric.
     private IReadOnlyList<double> SelectedSeries =>
         _events
-            .Where(e => e.Type == "sensor_reading" && Str(e.Payload, "sensorId") == _selectedSensor)
+            .Where(e => e.Type == "reading" && Str(e.Payload, "sensor") == _selectedSensor)
             .Reverse()
             .Select(e => Num(e.Payload, "value"))
             .Where(v => v.HasValue)
@@ -141,10 +171,10 @@
     {
         get
         {
-            var ev = _events.FirstOrDefault(e => e.Type == "sensor_reading" && Str(e.Payload, "sensorId") == _selectedSensor);
+            var ev = _events.FirstOrDefault(e => e.Type == "reading" && Str(e.Payload, "sensor") == _selectedSensor);
             return ev is null ? "" : (Str(ev.Payload, "unit")) switch
             {
-                "celsius" => " °C", "percent" => " %", "ppm" => " ppm", var u => u is null ? "" : $" {u}"
+                "C" => " °C", var u => u is null or "" ? "" : $" {u}"
             };
         }
     }

@@ -1,0 +1,55 @@
+{
+  "$comment": "Golden wire-format examples for docs/twin-schema.md — one event per contract type, exactly as they travel edge -> server. Pinned on BOTH sides: greenhouse-edge/tests/test_contract.py proves the edge factories + outbox produce exactly these shapes; greenhouse-server SchemaContractTests proves the real ingest pipeline accepts and round-trips them. Change this file only together with an additive schema change on both sides (evolution rules in twin-schema.md).",
+  "events": [
+    {
+      "ts": "2026-07-01T06:00:00",
+      "cultivationId": "cult-golden",
+      "type": "cultivation_started",
+      "payload": { "crop": "tomato" }
+    },
+    {
+      "ts": "2026-07-01T06:05:00",
+      "cultivationId": "cult-golden",
+      "type": "reading",
+      "payload": { "sensor": "soil_moisture", "value": 41.3, "unit": "%", "quality": "ok" }
+    },
+    {
+      "ts": "2026-07-01T06:05:00",
+      "cultivationId": "cult-golden",
+      "type": "decision",
+      "payload": {
+        "rule": "threshold_hysteresis",
+        "inputs": { "moisture": 41.3, "watering": false },
+        "action": "idle",
+        "reason": "moisture 41.3 >= start 40.0, sufficient"
+      }
+    },
+    {
+      "ts": "2026-07-01T06:10:00",
+      "cultivationId": "cult-golden",
+      "type": "command",
+      "payload": {
+        "domain": "irrigation",
+        "command_type": "valve.open",
+        "actuator": "water_valve",
+        "command": "open"
+      }
+    },
+    {
+      "ts": "2026-07-01T06:10:00",
+      "cultivationId": "cult-golden",
+      "type": "command_result",
+      "payload": { "actuator": "water_valve", "command": "open", "ok": true, "detail": "" }
+    },
+    {
+      "ts": "2026-07-01T06:25:00",
+      "cultivationId": "cult-golden",
+      "type": "safety_event",
+      "payload": {
+        "check": "max_daily_volume",
+        "action": "veto_open",
+        "reason": "daily volume 20.0L >= cap 20.0L"
+      }
+    }
+  ]
+}

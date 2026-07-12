@@ -16,6 +16,9 @@
          negligible. Remove this note once a .NET 10 servicing release bumps the
          transitive dependency, or drop the OpenAPI package if a clean scan is required. -->
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.9" />
+    <!-- MQTT ingest (second adapter over the same TelemetryIngestService path). -->
+    <PackageReference Include="MQTTnet" Version="4.3.7.1207" />
+    <PackageReference Include="MQTTnet.Extensions.ManagedClient" Version="4.3.7.1207" />
     <!-- Override the transitive SQLite native lib to a patched version (GHSA-2m69-gcr7-jv3q). -->
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.3" />
     <!-- Serilog structured logging -->

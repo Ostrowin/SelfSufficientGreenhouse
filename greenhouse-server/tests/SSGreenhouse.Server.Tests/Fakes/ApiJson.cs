@@ -17,7 +17,7 @@ public static class ApiJson
 
     public const string CultivationSummary = """
     {"cultivationId":"test-greenhouse-01","totalEvents":50,
-     "countsByType":{"command":1,"sensor_reading":49},
+     "countsByType":{"command":1,"reading":49},
      "latestMoisture":null,"latestMoistureAt":null,
      "safetyEvents":0,"lastSafetyReason":null}
     """;
@@ -41,8 +41,8 @@ public static class ApiJson
     """;
 
     public const string Events = """
-    [{"id":9,"ts":"2026-07-09T14:59:09.76+00:00","cultivationId":"test-greenhouse-01","type":"sensor_reading",
-      "payload":{"sensorId":"temp-01","value":21,"unit":"celsius"}}]
+    [{"id":9,"ts":"2026-07-09T14:59:09.76+00:00","cultivationId":"test-greenhouse-01","type":"reading",
+      "payload":{"sensor":"air_temperature","value":21,"unit":"C","quality":"ok"}}]
     """;
 
     /// <summary>The server's standard error envelope (Contracts/Errors.cs).</summary>

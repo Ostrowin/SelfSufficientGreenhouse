@@ -9,6 +9,8 @@ public class TwinDbContext(DbContextOptions<TwinDbContext> options) : DbContext(
     public DbSet<CropProfile> CropProfiles => Set<CropProfile>();
     public DbSet<SensorMetadata> SensorMetadata => Set<SensorMetadata>();
     public DbSet<SafetyRule> SafetyRules => Set<SafetyRule>();
+    public DbSet<Greenhouse> Greenhouses => Set<Greenhouse>();
+    public DbSet<Cultivation> Cultivations => Set<Cultivation>();
 
     protected override void OnModelCreating(ModelBuilder model)
     {
@@ -51,5 +53,15 @@ public class TwinDbContext(DbContextOptions<TwinDbContext> options) : DbContext(
         sr.HasIndex(x => x.IsActive);
         sr.HasIndex(x => x.Severity);
         sr.Property(x => x.ConditionsJson).HasColumnType("TEXT");
+
+        // ===== Greenhouse / Cultivation (DEC-006: row = cultivation) =====
+        var gh = model.Entity<Greenhouse>();
+        gh.ToTable("greenhouses");
+        gh.HasKey(x => x.Id);
+
+        var cu = model.Entity<Cultivation>();
+        cu.ToTable("cultivations");
+        cu.HasKey(x => x.Id);
+        cu.HasIndex(x => x.GreenhouseId);
     }
 }

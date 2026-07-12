@@ -31,6 +31,11 @@ builder.Services.AddScoped<CropProfileService>();
 builder.Services.AddScoped<SensorRegistryService>();
 builder.Services.AddScoped<SafetyGuardianService>();
 builder.Services.AddScoped<TimeSeriesQueryService>();
+builder.Services.AddScoped<TelemetryIngestService>();
+
+// MQTT ingest: second adapter over the same TelemetryIngestService path.
+// No-op unless Mqtt:Enabled=true (needs a broker, e.g. local Mosquitto).
+builder.Services.AddHostedService<MqttIngestService>();
 
 // Register background services (Development only)
 if (builder.Environment.IsDevelopment())
@@ -183,6 +188,7 @@ app.MapCropProfileEndpoints();
 app.MapSensorEndpoints();
 app.MapHealthEndpoints();
 app.MapCultivationEndpoints();
+app.MapGreenhouseEndpoints();
 app.MapSafetyEndpoints();
 
 // Blazor dashboard (static assets + interactive Server components). Owns "/".

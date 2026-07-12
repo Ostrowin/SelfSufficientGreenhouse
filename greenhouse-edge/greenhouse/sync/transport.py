@@ -27,6 +27,39 @@ class Transport(ABC):
         """Deliver a batch, or raise TransportError. Must be all-or-nothing."""
 
 
+class MqttTransport(Transport):
+    """Ships batches over MQTT with QoS 1 — the broker acknowledges the publish.
+
+    The server side subscribes with a persistent session, so the broker queues
+    messages while the server is down; together with the edge outbox this keeps
+    the at-least-once guarantee end to end.
+
+    paho-mqtt (requirements.txt) is imported lazily, so the stdlib-only
+    simulation never needs it. Tests inject a fake ``client``.
+    """
+
+    def __init__(self, host: str, port: int = 1883, topic: str = "greenhouse/events",
+                 timeout: float = 5.0, client=None) -> None:
+        self.topic = topic
+        self.timeout = timeout
+        if client is None:
+            import paho.mqtt.client as mqtt  # lazy: only --transport mqtt needs it
+            client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
+            client.connect(host, port)
+            client.loop_start()  # network thread; publish() acks arrive on it
+        self._client = client
+
+    def send(self, events: list[dict]) -> None:
+        payload = json.dumps(events).encode("utf-8")
+        try:
+            info = self._client.publish(self.topic, payload, qos=1)
+            info.wait_for_publish(timeout=self.timeout)
+        except Exception as e:
+            raise TransportError(f"mqtt publish failed: {e}") from e
+        if not info.is_published():
+            raise TransportError("mqtt publish not acknowledged by the broker")
+
+
 class RestTransport(Transport):
     def __init__(self, url: str, timeout: float = 5.0) -> None:
         self.url = url

@@ -16,6 +16,26 @@ public static class SeedData
         var now = DateTimeOffset.UtcNow;
         var cultivationId = "test-greenhouse-01";
 
+        // 0. Spatial model (DEC-006): a greenhouse with one row = one cultivation,
+        //    pinned to the seeded profile.
+        db.Greenhouses.Add(new Greenhouse
+        {
+            Id = "gh-01",
+            Name = "Szklarnia 1",
+            CreatedAtUtc = now
+        });
+        db.Cultivations.Add(new Cultivation
+        {
+            Id = cultivationId,
+            GreenhouseId = "gh-01",
+            Name = "Rządek 1 — pomidor",
+            Crop = "tomato",
+            RowIndex = 1,
+            PinnedProfileId = "tomato-heirloom-v1",
+            PinnedProfileVersion = 1,
+            CreatedAtUtc = now
+        });
+
         // 1. Create a crop profile
         var cropProfile = new CropProfile
         {
@@ -91,7 +111,8 @@ public static class SeedData
         };
         db.SafetyRules.Add(safetyRule);
 
-        // 4. Add sensor_reading events
+        // 4. Add reading events — contract shape (docs/twin-schema.md): type "reading",
+        //    payload.sensor = metric name from the registry, canonical units, quality tag.
         var events = new List<TwinEvent>();
         for (int i = 0; i < 5; i++)
         {
@@ -101,8 +122,8 @@ public static class SeedData
             {
                 Ts = eventTime.ToString("O"),
                 CultivationId = cultivationId,
-                Type = "sensor_reading",
-                Payload = $$"""{"sensorId":"temp-01","value":{{20 + i}},"unit":"celsius"}""",
+                Type = "reading",
+                Payload = $$"""{"sensor":"air_temperature","value":{{20 + i}},"unit":"C","quality":"ok"}""",
                 ReceivedAtUtc = eventTime
             });
 
@@ -110,8 +131,8 @@ public static class SeedData
             {
                 Ts = eventTime.ToString("O"),
                 CultivationId = cultivationId,
-                Type = "sensor_reading",
-                Payload = $$"""{"sensorId":"humidity-01","value":{{65 + (i % 3)}},"unit":"percent"}""",
+                Type = "reading",
+                Payload = $$"""{"sensor":"air_humidity","value":{{65 + (i % 3)}},"unit":"%","quality":"ok"}""",
                 ReceivedAtUtc = eventTime
             });
         }

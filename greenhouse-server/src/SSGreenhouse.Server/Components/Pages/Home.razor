@@ -60,6 +60,11 @@ else if (_health is not null)
 
 <h2 class="section-title">@L["Home.CultivationHeading", _cultivationId]</h2>
 
+@if (_info is { PinnedProfileId: not null } info)
+{
+    <p class="muted">🌿 @L["Home.PinnedProfile", info.PinnedProfileId!, info.PinnedProfileVersion ?? 1]</p>
+}
+
 @if (_summaryError is not null)
 {
     <div class="card muted">@L["Home.SummaryError", _summaryError]</div>
@@ -91,6 +96,7 @@ else if (_loading)
     private string _cultivationId = "";
     private SystemHealth? _health;
     private CultivationSummary? _summary;
+    private CultivationListItem? _info;
     private bool _serverReachable = true;
     private bool _loading = true;
     private string? _error;
@@ -164,6 +170,11 @@ else if (_loading)
         {
             _summaryError = summary.ErrorMessage;
         }
+
+        // Metadata (pinned profile, greenhouse) is optional garnish — a failure
+        // here must not disturb the summary view.
+        var info = await Api.GetCultivationInfoAsync(_cultivationId, ct);
+        _info = info.IsSuccess ? info.Data : null;
 
         _lastUpdated = DateTimeOffset.UtcNow;
         _loading = false;

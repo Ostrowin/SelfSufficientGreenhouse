@@ -1,6 +1,7 @@
 @page "/uprawa"
 @using System.Globalization
 @using System.Text.Json
+@using SSGreenhouse.Server.Domain
 @inject GreenhouseApiClient Api
 @inject IConfiguration Config
 @inject IStringLocalizer<SharedResource> L
@@ -37,6 +38,130 @@
     </div>
     <Sparkline Values="@(_serverSeries ?? SelectedSeries)" Label="@_selectedSensor" Unit="@SelectedUnit" />
     <p class="chart-note">@L["Twin.ChartNote"]</p>
+</section>
+
+<section class="card">
+    <div class="feed-head">
+        <h2>@L["Harvest.Heading"]</h2>
+        @if (_harvests.Count > 0)
+        {
+            <span class="badge">@L["Harvest.Total", HarvestTotal]</span>
+        }
+    </div>
+
+    <div class="form-grid">
+        <label>@L["Harvest.Date"] <input class="input" type="date" @bind="_harvestDate" /></label>
+        <label>@L["Harvest.Kg"] <input class="input" type="number" step="0.01" min="0" @bind="_harvestKg" /></label>
+        <label>@L["Harvest.Count"] <input class="input" type="number" min="0" @bind="_harvestCount" /></label>
+        <label>@L["Harvest.Quality"] <input class="input" @bind="_harvestQuality" placeholder="@L["Harvest.QualityPlaceholder"]" /></label>
+        <label>@L["Harvest.Notes"] <input class="input" @bind="_harvestNotes" /></label>
+    </div>
+    <button class="btn" @onclick="LogHarvestAsync" disabled="@_savingHarvest">
+        @(_savingHarvest ? L["Greenhouses.Creating"] : L["Harvest.Save"])
+    </button>
+
+    @if (_harvests.Count == 0)
+    {
+        <p class="muted">@L["Harvest.Empty"]</p>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="versions">
+                <thead>
+                    <tr>
+                        <th scope="col">@L["Harvest.Date"]</th>
+                        <th scope="col">@L["Harvest.Kg"]</th>
+                        <th scope="col">@L["Harvest.Count"]</th>
+                        <th scope="col">@L["Harvest.Quality"]</th>
+                        <th scope="col">@L["Harvest.Notes"]</th>
+                        <th scope="col"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var h in _harvests)
+                    {
+                        <tr>
+                            <td>@h.HarvestedAtUtc.ToLocalTime().ToString("yyyy-MM-dd")</td>
+                            <td>@(h.QuantityKg?.ToString("0.##") ?? "—")</td>
+                            <td>@(h.QuantityCount?.ToString() ?? "—")</td>
+                            <td>@(h.Quality ?? "—")</td>
+                            <td>@(h.Notes ?? "—")</td>
+                            <td><button class="btn btn--sm btn--ghost" @onclick="() => DeleteHarvestAsync(h.Id)" disabled="@_savingHarvest">@L["Harvest.Delete"]</button></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
+<section class="card">
+    <div class="feed-head">
+        <h2>@L["Observation.Heading"]</h2>
+        @if (_observations.Count > 0)
+        {
+            <span class="badge">@L["Observation.Total", _observations.Count]</span>
+        }
+    </div>
+
+    <div class="form-grid">
+        <label>@L["Observation.Type"]
+            <select class="select" @bind="_obsType">
+                @foreach (var t in ObservationTypes.All)
+                {
+                    <option value="@t">@L[$"ObsType.{t}"]</option>
+                }
+            </select>
+        </label>
+        <label>@L["Observation.Date"] <input class="input" type="date" @bind="_obsDate" /></label>
+        <label>@L["Observation.Health"]
+            <select class="select" @bind="_obsHealth">
+                <option value="">@L["Observation.HealthNone"]</option>
+                @for (var r = 5; r >= 1; r--)
+                {
+                    <option value="@r">@r</option>
+                }
+            </select>
+        </label>
+        <label>@L["Observation.Note"] <input class="input" @bind="_obsNote" placeholder="@L["Observation.NotePlaceholder"]" /></label>
+    </div>
+    <button class="btn" @onclick="LogObservationAsync" disabled="@_savingObservation">
+        @(_savingObservation ? L["Greenhouses.Creating"] : L["Observation.Save"])
+    </button>
+
+    @if (_observations.Count == 0)
+    {
+        <p class="muted">@L["Observation.Empty"]</p>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="versions">
+                <thead>
+                    <tr>
+                        <th scope="col">@L["Observation.Date"]</th>
+                        <th scope="col">@L["Observation.Type"]</th>
+                        <th scope="col">@L["Observation.Note"]</th>
+                        <th scope="col">@L["Observation.Health"]</th>
+                        <th scope="col"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var o in _observations)
+                    {
+                        <tr>
+                            <td>@o.AtUtc.ToLocalTime().ToString("yyyy-MM-dd")</td>
+                            <td>@L[$"ObsType.{o.Type}"]</td>
+                            <td>@(NoteOf(o) ?? "—")</td>
+                            <td>@(o.HealthRating?.ToString() ?? "—")</td>
+                            <td><button class="btn btn--sm btn--ghost" @onclick="() => DeleteObservationAsync(o.Id)" disabled="@_savingObservation">@L["Observation.Delete"]</button></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
 </section>
 
 <section class="card">
@@ -85,9 +210,31 @@
     private string? _error;
     private IReadOnlyList<double>? _serverSeries;
 
+    // Harvests
+    private List<HarvestSummary> _harvests = [];
+    private DateOnly _harvestDate = DateOnly.FromDateTime(DateTime.Today);
+    private double? _harvestKg;
+    private int? _harvestCount;
+    private string _harvestQuality = "";
+    private string _harvestNotes = "";
+    private bool _savingHarvest;
+
+    // Observations (grow diary)
+    private List<ObservationSummary> _observations = [];
+    private string _obsType = ObservationTypes.Note;
+    private DateOnly _obsDate = DateOnly.FromDateTime(DateTime.Today);
+    private string _obsNote = "";
+    private string _obsHealth = "";
+    private bool _savingObservation;
+
+    // Deep-linked from the greenhouse view (/uprawa?cultivation=row-1); falls back to the default.
+    [Parameter, SupplyParameterFromQuery(Name = "cultivation")]
+    public string? CultivationParam { get; set; }
+
     protected override async Task OnInitializedAsync()
     {
-        _cultivationId = Config["Dashboard:DefaultCultivationId"] ?? "test-greenhouse-01";
+        _cultivationId = NullIfEmpty(CultivationParam)
+            ?? Config["Dashboard:DefaultCultivationId"] ?? "test-greenhouse-01";
         await LoadAsync();
     }
 
@@ -112,7 +259,119 @@
         {
             _error = response.ErrorMessage;
         }
+        await LoadHarvestsAsync();
+        await LoadObservationsAsync();
         _loading = false;
+    }
+
+    private async Task LoadHarvestsAsync()
+    {
+        var response = await Api.ListHarvestsAsync(_cultivationId);
+        if (response.IsSuccess && response.Data is not null)
+            _harvests = response.Data;
+    }
+
+    private async Task LogHarvestAsync()
+    {
+        if (_harvestKg is null && _harvestCount is null)
+        {
+            _error = L["Harvest.NeedQuantity"];
+            return;
+        }
+        _savingHarvest = true;
+        _error = null;
+        var request = new CreateHarvestRequest(
+            new DateTimeOffset(_harvestDate.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero),
+            _harvestKg, _harvestCount, NullIfEmpty(_harvestQuality), NullIfEmpty(_harvestNotes));
+        var response = await Api.CreateHarvestAsync(_cultivationId, request);
+        _savingHarvest = false;
+        if (response.IsSuccess)
+        {
+            _harvestKg = null;
+            _harvestCount = null;
+            _harvestQuality = _harvestNotes = "";
+            _harvestDate = DateOnly.FromDateTime(DateTime.Today);
+            await LoadHarvestsAsync();
+        }
+        else
+        {
+            _error = response.ErrorMessage;
+        }
+    }
+
+    private async Task DeleteHarvestAsync(int harvestId)
+    {
+        _savingHarvest = true;
+        var response = await Api.DeleteHarvestAsync(harvestId);
+        _savingHarvest = false;
+        if (response.IsSuccess)
+            await LoadHarvestsAsync();
+        else
+            _error = response.ErrorMessage;
+    }
+
+    private async Task LoadObservationsAsync()
+    {
+        var response = await Api.ListObservationsAsync(_cultivationId);
+        if (response.IsSuccess && response.Data is not null)
+            _observations = response.Data;
+    }
+
+    private async Task LogObservationAsync()
+    {
+        _savingObservation = true;
+        _error = null;
+        int? health = int.TryParse(_obsHealth, out var h) ? h : null;
+        var request = new CreateObservationRequest(
+            _obsType,
+            new DateTimeOffset(_obsDate.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero),
+            NullIfEmpty(_obsNote),
+            health);
+        var response = await Api.CreateObservationAsync(_cultivationId, request);
+        _savingObservation = false;
+        if (response.IsSuccess)
+        {
+            _obsNote = "";
+            _obsHealth = "";
+            _obsType = ObservationTypes.Note;
+            _obsDate = DateOnly.FromDateTime(DateTime.Today);
+            await LoadObservationsAsync();
+        }
+        else
+        {
+            _error = response.ErrorMessage;
+        }
+    }
+
+    private async Task DeleteObservationAsync(int observationId)
+    {
+        _savingObservation = true;
+        var response = await Api.DeleteObservationAsync(observationId);
+        _savingObservation = false;
+        if (response.IsSuccess)
+            await LoadObservationsAsync();
+        else
+            _error = response.ErrorMessage;
+    }
+
+    // The free-form note lives inside Details JSON (like an event payload).
+    private static string? NoteOf(ObservationSummary o) =>
+        o.Details.ValueKind == JsonValueKind.Object
+        && o.Details.TryGetProperty("note", out var n) && n.ValueKind == JsonValueKind.String
+            ? n.GetString() : null;
+
+    // Running total across all harvests, e.g. "2.5 kg · 12 pcs".
+    private string HarvestTotal
+    {
+        get
+        {
+            var kg = _harvests.Sum(h => h.QuantityKg ?? 0);
+            var count = _harvests.Sum(h => h.QuantityCount ?? 0);
+            var parts = new List<string>();
+            if (kg > 0) parts.Add($"{kg:0.##} kg");
+            if (count > 0) parts.Add($"{count} {L["Harvest.CountUnit"].Value}");
+            return parts.Count > 0 ? string.Join(" · ", parts) : "—";
+        }
     }
 
     private async Task OnMetricChangedAsync() => await LoadSeriesAsync();

@@ -109,8 +109,8 @@ single RS485 probe (DEC-005) — hence they live here from the start.
 | `soil_n`           | `mg/kg`  | RS485 probe               | nutrient (later)       |
 | `soil_p`           | `mg/kg`  | RS485 probe               | nutrient (later)       |
 | `soil_k`           | `mg/kg`  | RS485 probe               | nutrient (later)       |
-| `air_temperature`  | `C`      | DHT22/SHT31 (Faza 2)      | climate                |
-| `air_humidity`     | `%`      | DHT22/SHT31 (Faza 2)      | climate                |
+| `air_temperature`  | `C`      | RS485 air probe (Faza 2)  | climate                |
+| `air_humidity`     | `%`      | RS485 air probe (Faza 2)  | climate                |
 | `co2`              | `ppm`    | CO₂ sensor (Faza 2, opc.) | climate                |
 
 The irrigation loop selects `soil_moisture` by name (`SOIL_MOISTURE` constant in

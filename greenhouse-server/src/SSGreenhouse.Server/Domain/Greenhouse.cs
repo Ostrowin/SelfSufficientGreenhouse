@@ -37,5 +37,42 @@ public class Cultivation
     public string? PinnedProfileId { get; set; }
     public int? PinnedProfileVersion { get; set; }
 
+    // ----- lifecycle (added with the crop-catalog migration) -----
+
+    /// <summary>Catalog crop id (crops.Id). Soft reference — `Crop` (the string) stays for
+    /// legacy/free-text; the picker will set both.</summary>
+    public string? CropId { get; set; }
+
+    /// <summary>Cultivar/variety, e.g. "Cherry 'Sungold'".</summary>
+    public string? Variety { get; set; }
+
+    /// <summary>When this was sown/planted (distinct from CreatedAtUtc = registration time).</summary>
+    public DateTimeOffset? PlantedAtUtc { get; set; }
+
+    /// <summary>Number of plants in this row — enables yield-per-plant.</summary>
+    public int? PlantCount { get; set; }
+
+    /// <summary>Growth stage — one of <see cref="CultivationStages"/>, or null when not yet set.</summary>
+    public string? Stage { get; set; }
+
     public DateTimeOffset CreatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>
+/// Canonical growth stages for a cultivation, ordered by lifecycle progression.
+/// The server validates <see cref="Cultivation.Stage"/> against this set; the UI
+/// renders it as a picker. Stored as the raw slug — labels are localized in the resx
+/// under "Stage.&lt;slug&gt;".
+/// </summary>
+public static class CultivationStages
+{
+    public const string Seedling = "seedling";
+    public const string Vegetative = "vegetative";
+    public const string Flowering = "flowering";
+    public const string Fruiting = "fruiting";
+    public const string Harvest = "harvest";
+
+    public static readonly string[] All = [Seedling, Vegetative, Flowering, Fruiting, Harvest];
+
+    public static bool IsValid(string? stage) => stage is not null && Array.IndexOf(All, stage) >= 0;
 }

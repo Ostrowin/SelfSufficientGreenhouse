@@ -2,5 +2,5 @@
 # needed for `python run.py` or `python -m unittest`. Install extras only for
 # the feature that needs them:
 paho-mqtt>=2.0          # MqttTransport (`run.py --transport mqtt`)
-# pyserial>=3.5         # arrives with the RS485 soil probe (DEC-005)
-# minimalmodbus>=2.0    # arrives with the RS485 soil probe (DEC-005)
+pyserial>=3.5           # RS485 wire (DEC-005) — Pi only, pulled in by minimalmodbus
+minimalmodbus>=2.0      # MinimalModbusReader + tools/rs485_probe.py — Pi only

@@ -1,0 +1,162 @@
+@page "/plony"
+@using SSGreenhouse.Server.Services
+@inject GreenhouseApiClient Api
+@inject IStringLocalizer<SharedResource> L
+
+<PageTitle>SSGreenhouse — @L["Insights.Title"]</PageTitle>
+
+<div class="page-head">
+    <div>
+        <h1>@L["Insights.Title"]</h1>
+        <p class="lead">@L["Insights.Lead"]</p>
+    </div>
+</div>
+
+<section class="card">
+    <div class="filters">
+        <label>
+            @L["Insights.Crop"]
+            <select @bind="_crop" @bind:after="LoadAsync" class="select">
+                @foreach (var c in _crops)
+                {
+                    <option value="@c.Id">@c.Name</option>
+                }
+            </select>
+        </label>
+    </div>
+</section>
+
+@if (_error is not null)
+{
+    <div class="banner banner--bad">⚠️ @_error</div>
+}
+
+@if (_insight is not null)
+{
+    @if (_insight.SampleCount == 0)
+    {
+        <p class="muted">@L["Insights.NoData"]</p>
+    }
+    else
+    {
+        @if (!_insight.EnoughData)
+        {
+            <div class="banner banner--warn">📉 @L["Insights.Anecdotal", _insight.SampleCount]</div>
+        }
+
+        <section class="card">
+            <div class="feed-head">
+                <h2>@L["Insights.Ranked"]</h2>
+                <span class="badge">@L["Insights.SampleCount", _insight.SampleCount]</span>
+            </div>
+            <div class="table-wrap">
+                <table class="versions">
+                    <thead>
+                        <tr>
+                            <th scope="col">@L["Insights.ColCultivation"]</th>
+                            <th scope="col">@L["Insights.ColYieldPerPlant"]</th>
+                            <th scope="col">@L["Insights.ColTotal"]</th>
+                            <th scope="col">@L["Insights.ColHarvests"]</th>
+                            <th scope="col">@L["Metric.soil_moisture"]</th>
+                            <th scope="col">@L["Metric.soil_ph"]</th>
+                            <th scope="col">@L["Metric.soil_ec"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var r in _insight.Cultivations)
+                        {
+                            <tr class="@(r.CultivationId == _insight.BestCultivationId ? "row--best" : "")">
+                                <td>@(r.CultivationId == _insight.BestCultivationId ? "🏆 " : "")@(r.Name ?? r.CultivationId)</td>
+                                <td>@(r.YieldPerPlantKg is { } y ? $"{y:0.##} kg" : "—")</td>
+                                <td>@Total(r)</td>
+                                <td>@r.Harvests</td>
+                                <td>@Cond(r, "soil_moisture")</td>
+                                <td>@Cond(r, "soil_ph")</td>
+                                <td>@Cond(r, "soil_ec")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        @if (_insight.Metrics.Count > 0)
+        {
+            <section class="card">
+                <h2>@L["Insights.MetricBands"]</h2>
+                <div class="table-wrap">
+                    <table class="versions">
+                        <thead>
+                            <tr>
+                                <th scope="col">@L["Insights.ColMetric"]</th>
+                                <th scope="col">@L["Insights.ColTop"]</th>
+                                <th scope="col">@L["Insights.ColReference"]</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var m in _insight.Metrics)
+                            {
+                                <tr>
+                                    <td>@MetricLabel(m.Metric)</td>
+                                    <td class="target-value">@BandOf(m.TopMin, m.TopMax)</td>
+                                    <td>@BandOf(m.RefMin, m.RefMax)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <p class="chart-note">@L["Insights.BandsNote"]</p>
+            </section>
+        }
+    }
+}
+
+@code {
+    private List<CropSummary> _crops = [];
+    private string _crop = "tomato";
+    private YieldInsight? _insight;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var crops = await Api.ListCropsAsync();
+        if (crops is { IsSuccess: true, Data.Count: > 0 })
+            _crops = crops.Data;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var response = await Api.GetYieldInsightAsync(_crop);
+        if (response is { IsSuccess: true, Data: not null })
+        {
+            _insight = response.Data;
+            _error = null;
+        }
+        else
+        {
+            _error = response.ErrorMessage;
+            _insight = null;
+        }
+    }
+
+    private static string Total(CultivationYield r)
+    {
+        var parts = new List<string>();
+        if (r.TotalKg > 0) parts.Add($"{r.TotalKg:0.##} kg");
+        if (r.TotalCount > 0) parts.Add($"{r.TotalCount} szt.");
+        return parts.Count > 0 ? string.Join(" · ", parts) : "—";
+    }
+
+    private static string Cond(CultivationYield r, string metric) =>
+        r.Conditions.TryGetValue(metric, out var v) ? v.ToString("0.#") : "—";
+
+    private static string BandOf(double? min, double? max) =>
+        min is null || max is null ? "—" : $"{min.Value:0.#}–{max.Value:0.#}";
+
+    private string MetricLabel(string metric)
+    {
+        var r = L[$"Metric.{metric}"];
+        return r.ResourceNotFound ? metric : r.Value;
+    }
+}

@@ -1,0 +1,318 @@
+@page "/"
+@page "/szklarnie"
+@using SSGreenhouse.Server.Services
+@implements IDisposable
+@inject GreenhouseApiClient Api
+@inject ILogger<Greenhouses> Logger
+@inject IStringLocalizer<SharedResource> L
+
+<PageTitle>SSGreenhouse — @L["Nav.Greenhouses"]</PageTitle>
+
+<div class="page-head">
+    <div>
+        <h1>@L["Greenhouses.Title"]</h1>
+        <p class="lead">@L["Greenhouses.Lead"]</p>
+    </div>
+    <div class="refresh">
+        <button class="btn" @onclick="RefreshNowAsync" disabled="@_loading">
+            @(_loading ? L["Common.Refreshing"] : L["Common.Refresh"])
+        </button>
+        @if (_lastUpdated is { } t)
+        {
+            <span class="refresh-ts">@L["Common.UpdatedAgo", TimeFormat.Duration(DateTimeOffset.UtcNow - t, L)]</span>
+        }
+    </div>
+</div>
+
+@if (_error is not null)
+{
+    <div class="banner banner--bad">⚠️ @_error</div>
+}
+else if (EdgeStale)
+{
+    <div class="banner banner--warn">🔌 @L["Home.EdgeSilentBanner", TimeFormat.Duration(EdgeSilence!.Value, L)]</div>
+}
+
+@if (_health is not null)
+{
+    <section class="stat-grid">
+        <StatCard Label="@L["Stat.TotalEvents"]"
+                  Value="@($"{_health.Database?.TotalEvents ?? 0}")"
+                  Hint="@LastEventHint" />
+        <StatCard Label="@L["Stat.HealthySensors"]"
+                  Value="@($"{_health.Sensors?.Healthy ?? 0} / {_health.Sensors?.Registered ?? 0}")"
+                  Tone="@SensorTone"
+                  Hint="@SensorHint" />
+        <StatCard Label="@L["Stat.ActiveProfiles"]"
+                  Value="@($"{_health.Profiles?.Active ?? 0}")" />
+        <StatCard Label="@L["Stat.SafetyRules"]"
+                  Value="@($"{_health.Safety?.ActiveRules ?? 0}")"
+                  Tone="StatCard.StatTone.Good" />
+    </section>
+}
+
+@if (_weather is not null)
+{
+    <section class="card">
+        <div class="weather-head">
+            <h2>@L["Weather.Heading"]</h2>
+            @if (_weather.Available && _weather.FetchedAtUtc is { } wt)
+            {
+                <span class="refresh-ts">@L["Common.UpdatedAgo", TimeFormat.Duration(DateTimeOffset.UtcNow - wt, L)]</span>
+            }
+        </div>
+        @if (!_weather.Available)
+        {
+            <p class="muted">@L["Weather.Unavailable"]</p>
+        }
+        else
+        {
+            <div class="weather-now">
+                <span class="weather-temp">@Fmt(_weather.TemperatureC) °C</span>
+                <span class="weather-meta">💧 @Fmt(_weather.Humidity)% · 🌬️ @Fmt(_weather.WindSpeed) km/h · ☔ @Fmt(_weather.Precipitation) mm</span>
+            </div>
+            @if (_weather.Forecast.Count > 0)
+            {
+                <div class="weather-forecast">
+                    @foreach (var d in _weather.Forecast)
+                    {
+                        <div class="weather-day">
+                            <span class="weather-date">@ShortDate(d.Date)</span>
+                            <span class="weather-range">@Fmt(d.TempMin)° / @Fmt(d.TempMax)°</span>
+                            <span class="weather-precip">☔ @Fmt(d.PrecipSum) mm</span>
+                        </div>
+                    }
+                </div>
+            }
+        }
+    </section>
+}
+
+<section class="card">
+    <h2>@L["Greenhouses.CreateHeading"]</h2>
+    <div class="form-grid">
+        <label>
+            @L["Greenhouses.Name"]
+            <input class="input" @bind="_name" placeholder="@L["Greenhouses.NamePlaceholder"]" />
+        </label>
+        <label>
+            @L["Greenhouses.Width"]
+            <input class="input" type="number" step="0.1" min="0" @bind="_widthM" />
+        </label>
+        <label>
+            @L["Greenhouses.Length"]
+            <input class="input" type="number" step="0.1" min="0" @bind="_lengthM" />
+        </label>
+        <label>
+            @L["Greenhouses.Notes"]
+            <input class="input" @bind="_notes" />
+        </label>
+    </div>
+    <button class="btn" @onclick="CreateAsync" disabled="@_creating">
+        @(_creating ? L["Greenhouses.Creating"] : L["Greenhouses.Create"])
+    </button>
+</section>
+
+@if (_greenhouses.Count == 0 && !_loading)
+{
+    <p class="muted">@L["Greenhouses.Empty"]</p>
+}
+else
+{
+    <div class="stat-grid">
+        @foreach (var g in _greenhouses)
+        {
+            <a class="card card--link" href="/szklarnia/@Uri.EscapeDataString(g.Id)">
+                <div class="profile-top">
+                    <span class="profile-name">@g.Name</span>
+                    <span class="badge">@L["Greenhouses.CultivationsCount", g.Cultivations]</span>
+                </div>
+                <div class="profile-meta">
+                    @if (g.WidthM is { } w && g.LengthM is { } l)
+                    {
+                        <span>@L["Greenhouses.Dimensions", w, l]</span>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(g.Notes))
+                    {
+                        <span>· @g.Notes</span>
+                    }
+                </div>
+            </a>
+        }
+    </div>
+}
+
+@code {
+    private static readonly TimeSpan EdgeStaleAfter = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(10);
+
+    private SystemHealth? _health;
+    private WeatherSnapshot? _weather;
+    private List<GreenhouseSummary> _greenhouses = [];
+    private bool _serverReachable = true;
+    private bool _loading = true;
+    private string? _error;
+    private DateTimeOffset? _lastUpdated;
+    private CancellationTokenSource? _cts;
+
+    // Create form
+    private string _name = "";
+    private double? _widthM;
+    private double? _lengthM;
+    private string _notes = "";
+    private bool _creating;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await RefreshAsync();
+        _cts = new CancellationTokenSource();
+        _ = PollLoopAsync(_cts.Token);
+    }
+
+    private async Task PollLoopAsync(CancellationToken ct)
+    {
+        using var timer = new PeriodicTimer(PollInterval);
+        try
+        {
+            while (await timer.WaitForNextTickAsync(ct))
+            {
+                // A single failed tick must not stop auto-refresh — a frozen page
+                // that still looks live is worse than one that says it is stale.
+                try
+                {
+                    await RefreshAsync(ct);
+                }
+                catch (Exception ex)
+                {
+                    Logger.LogError(ex, "Landing auto-refresh failed");
+                    _serverReachable = false;
+                    _error = L["Home.RefreshFailed"];
+                    _loading = false;
+                }
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch (OperationCanceledException) { /* disposed */ }
+    }
+
+    private async Task RefreshNowAsync() => await RefreshAsync();
+
+    private async Task RefreshAsync(CancellationToken ct = default)
+    {
+        _loading = true;
+
+        var health = await Api.GetSystemHealthAsync(ct);
+        _serverReachable = health.IsSuccess;
+        if (health.IsSuccess)
+        {
+            _health = health.Data;
+            _error = null;
+        }
+        else
+        {
+            _error = health.ErrorMessage;
+        }
+
+        var greenhouses = await Api.ListGreenhousesAsync(ct);
+        if (greenhouses.IsSuccess && greenhouses.Data is not null)
+            _greenhouses = greenhouses.Data;
+
+        // Weather is cached server-side, so polling it is cheap; a failure just leaves
+        // the last snapshot (or none) — it must never break the landing refresh.
+        var weather = await Api.GetWeatherAsync(ct);
+        if (weather.IsSuccess && weather.Data is not null)
+            _weather = weather.Data;
+
+        _lastUpdated = DateTimeOffset.UtcNow;
+        _loading = false;
+    }
+
+    private async Task CreateAsync()
+    {
+        var name = _name.Trim();
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            _error = L["Greenhouses.NameRequired"];
+            return;
+        }
+
+        _creating = true;
+        _error = null;
+        var request = new CreateGreenhouseRequest(Slugify(name), name, _widthM, _lengthM, NullIfEmpty(_notes));
+        var response = await Api.CreateGreenhouseAsync(request);
+        _creating = false;
+
+        if (response.IsSuccess)
+        {
+            _name = _notes = "";
+            _widthM = _lengthM = null;
+            await RefreshAsync();
+        }
+        else
+        {
+            _error = response.ErrorMessage;
+        }
+    }
+
+    // ----- derived health view state (system overview cards) -----
+
+    private TimeSpan? EdgeSilence =>
+        _health?.Database?.LastEventReceivedUtc is { } last ? DateTimeOffset.UtcNow - last : null;
+
+    private bool EdgeStale => _serverReachable && EdgeSilence is { } s && s > EdgeStaleAfter;
+
+    private string? LastEventHint =>
+        EdgeSilence is { } s ? L["Stat.LastEventAgo", TimeFormat.Duration(s, L)] : L["Stat.NoEvents"];
+
+    private StatCard.StatTone SensorTone
+    {
+        get
+        {
+            var s = _health?.Sensors;
+            if (s is null || s.Registered == 0) return StatCard.StatTone.Neutral;
+            if (s.Unhealthy > 0) return StatCard.StatTone.Bad;
+            if (s.Stale > 0) return StatCard.StatTone.Warn;
+            return StatCard.StatTone.Good;
+        }
+    }
+
+    private string? SensorHint
+    {
+        get
+        {
+            var s = _health?.Sensors;
+            if (s is null) return null;
+            var parts = new List<string>();
+            if (s.Stale > 0) parts.Add(L["Stat.StaleCount", s.Stale]);
+            if (s.Unhealthy > 0) parts.Add(L["Stat.UnhealthyCount", s.Unhealthy]);
+            return parts.Count > 0 ? string.Join(", ", parts) : L["Stat.AllOk"];
+        }
+    }
+
+    // A readable id from the name; the server key stays hidden from the user. A
+    // collision surfaces as the server's GREENHOUSE_EXISTS error (rename and retry).
+    private static string Slugify(string name)
+    {
+        var slug = new string(name.ToLowerInvariant()
+            .Select(ch => char.IsLetterOrDigit(ch) ? ch : '-').ToArray());
+        while (slug.Contains("--")) slug = slug.Replace("--", "-");
+        slug = slug.Trim('-');
+        return string.IsNullOrEmpty(slug) ? Guid.NewGuid().ToString("n")[..8] : slug;
+    }
+
+    private static string? NullIfEmpty(string s) => string.IsNullOrWhiteSpace(s) ? null : s;
+
+    private static string Fmt(double? v) => v?.ToString("0.#") ?? "—";
+
+    // ISO date (yyyy-MM-dd) → localized short weekday, e.g. "Wed" / "śr.".
+    private static string ShortDate(string iso) =>
+        DateTime.TryParse(iso, System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.None, out var d)
+            ? d.ToString("ddd", System.Globalization.CultureInfo.CurrentCulture) : iso;
+
+    public void Dispose()
+    {
+        _cts?.Cancel();
+        _cts?.Dispose();
+    }
+}

@@ -110,6 +110,32 @@
   <data name="Stat.UnhealthyCount" xml:space="preserve"><value>{0} niesprawne</value></data>
   <data name="Stat.ActiveProfiles" xml:space="preserve"><value>Profile aktywne</value></data>
   <data name="Stat.SafetyRules" xml:space="preserve"><value>Reguły bezpieczeństwa</value></data>
+  <data name="Weather.Heading" xml:space="preserve"><value>Pogoda (na zewnątrz)</value></data>
+  <data name="Weather.Unavailable" xml:space="preserve"><value>Pogoda niedostępna (offline lub wyłączona).</value></data>
+  <data name="Nav.Insights" xml:space="preserve"><value>Plony</value></data>
+  <data name="Insights.Title" xml:space="preserve"><value>Wnioski o plonach</value></data>
+  <data name="Insights.Lead" xml:space="preserve"><value>Jakie warunki gleby dały najwięcej plonów — na podstawie Twoich zbiorów.</value></data>
+  <data name="Insights.Crop" xml:space="preserve"><value>Uprawa</value></data>
+  <data name="Insights.NoData" xml:space="preserve"><value>Brak zebranych upraw tego gatunku. Zaloguj zbiory i odczyty gleby, żeby zobaczyć wnioski.</value></data>
+  <data name="Insights.Anecdotal" xml:space="preserve"><value>Tylko {0} upraw z plonem — to poszlaka, nie statystyka. Wnioski będą pewniejsze z każdym sezonem.</value></data>
+  <data name="Insights.SampleCount" xml:space="preserve"><value>Uprawy z plonem: {0}</value></data>
+  <data name="Insights.Ranked" xml:space="preserve"><value>Uprawy wg plonu</value></data>
+  <data name="Insights.ColCultivation" xml:space="preserve"><value>Uprawa</value></data>
+  <data name="Insights.ColYieldPerPlant" xml:space="preserve"><value>Plon/roślinę</value></data>
+  <data name="Insights.ColTotal" xml:space="preserve"><value>Razem</value></data>
+  <data name="Insights.ColHarvests" xml:space="preserve"><value>Zbiory</value></data>
+  <data name="Insights.MetricBands" xml:space="preserve"><value>Warunki: najlepsze uprawy vs referencja</value></data>
+  <data name="Insights.ColMetric" xml:space="preserve"><value>Metryka</value></data>
+  <data name="Insights.ColTop" xml:space="preserve"><value>Najlepsze uprawy</value></data>
+  <data name="Insights.ColReference" xml:space="preserve"><value>Referencja</value></data>
+  <data name="Insights.BandsNote" xml:space="preserve"><value>„Najlepsze uprawy" to zakres median warunków w najlepiej plonujących uprawach — wskazówka, nie dowód przyczynowy.</value></data>
+  <data name="Metric.soil_moisture" xml:space="preserve"><value>Wilgotność gleby</value></data>
+  <data name="Metric.soil_temperature" xml:space="preserve"><value>Temperatura gleby</value></data>
+  <data name="Metric.soil_ec" xml:space="preserve"><value>EC (zasolenie)</value></data>
+  <data name="Metric.soil_ph" xml:space="preserve"><value>pH gleby</value></data>
+  <data name="Metric.soil_n" xml:space="preserve"><value>Azot (N)</value></data>
+  <data name="Metric.soil_p" xml:space="preserve"><value>Fosfor (P)</value></data>
+  <data name="Metric.soil_k" xml:space="preserve"><value>Potas (K)</value></data>
   <data name="Stat.CultivationEvents" xml:space="preserve"><value>Zdarzenia uprawy</value></data>
   <data name="Stat.LatestMoisture" xml:space="preserve"><value>Wilgotność (ostatnia)</value></data>
   <data name="Stat.NoMoistureReading" xml:space="preserve"><value>brak odczytu wilgotności</value></data>
@@ -136,7 +162,16 @@
   <data name="Profiles.ColActive" xml:space="preserve"><value>Aktywna</value></data>
   <data name="Profiles.ColUpdatedBy" xml:space="preserve"><value>Autor zmiany</value></data>
   <data name="Profiles.ColUpdatedAt" xml:space="preserve"><value>Zaktualizowano</value></data>
-  <data name="Profiles.StrategiesNote" xml:space="preserve"><value>Strategie (nawadnianie/klimat/światło jako JSON) nie są w podsumowaniu profilu — do widoku szczegółów potrzebne rozszerzenie API (plan §7.6).</value></data>
+  <data name="Profiles.StrategiesNote" xml:space="preserve"><value>Pasma docelowe powyżej pochodzą z aktywnej wersji profilu; edycja tworzy nową wersję (historia zostaje).</value></data>
+  <data name="Profiles.Targets" xml:space="preserve"><value>Nastawy docelowe</value></data>
+  <data name="Profiles.Ph" xml:space="preserve"><value>pH gleby</value></data>
+  <data name="Profiles.Ec" xml:space="preserve"><value>EC (zasolenie)</value></data>
+  <data name="Profiles.SoilMoisture" xml:space="preserve"><value>Wilgotność gleby</value></data>
+  <data name="Profiles.SoilTemp" xml:space="preserve"><value>Temperatura gleby</value></data>
+  <data name="Profiles.AirTempDay" xml:space="preserve"><value>Temp. powietrza (dzień)</value></data>
+  <data name="Profiles.AirTempNight" xml:space="preserve"><value>Temp. powietrza (noc)</value></data>
+  <data name="Profiles.Humidity" xml:space="preserve"><value>Wilgotność powietrza</value></data>
+  <data name="Profiles.NpkByStage" xml:space="preserve"><value>NPK wg fazy (waga względna)</value></data>
   <data name="Profiles.EmptyForCrop" xml:space="preserve"><value>Brak profili dla rośliny {0}.</value></data>
   <data name="Profiles.EmptyForCropAndGoal" xml:space="preserve"><value>Brak profili dla rośliny {0} i celu {1}.</value></data>
 
@@ -187,4 +222,100 @@
   <data name="Spark.Now" xml:space="preserve"><value>teraz</value></data>
   <data name="Spark.Max" xml:space="preserve"><value>max</value></data>
   <data name="Spark.AriaLabel" xml:space="preserve"><value>Wykres {0}</value></data>
+  <data name="Nav.Greenhouses" xml:space="preserve"><value>Szklarnie</value></data>
+  <data name="Greenhouses.Title" xml:space="preserve"><value>Szklarnie</value></data>
+  <data name="Greenhouses.Lead" xml:space="preserve"><value>Twoje szklarnie i ich rządki.</value></data>
+  <data name="Greenhouses.CreateHeading" xml:space="preserve"><value>Nowa szklarnia</value></data>
+  <data name="Greenhouses.Name" xml:space="preserve"><value>Nazwa</value></data>
+  <data name="Greenhouses.NamePlaceholder" xml:space="preserve"><value>np. Szklarnia domowa</value></data>
+  <data name="Greenhouses.Width" xml:space="preserve"><value>Szerokość (m)</value></data>
+  <data name="Greenhouses.Length" xml:space="preserve"><value>Długość (m)</value></data>
+  <data name="Greenhouses.Notes" xml:space="preserve"><value>Notatki</value></data>
+  <data name="Greenhouses.Create" xml:space="preserve"><value>Utwórz szklarnię</value></data>
+  <data name="Greenhouses.Creating" xml:space="preserve"><value>Tworzę…</value></data>
+  <data name="Greenhouses.NameRequired" xml:space="preserve"><value>Podaj nazwę szklarni.</value></data>
+  <data name="Greenhouses.Empty" xml:space="preserve"><value>Nie masz jeszcze żadnej szklarni — utwórz pierwszą powyżej.</value></data>
+  <data name="Greenhouses.CultivationsCount" xml:space="preserve"><value>Uprawy: {0}</value></data>
+  <data name="Greenhouses.Dimensions" xml:space="preserve"><value>{0} × {1} m</value></data>
+  <data name="GreenhouseView.Lead" xml:space="preserve"><value>Rządki, klimat i przypisania czujników.</value></data>
+  <data name="GreenhouseView.RowsHeading" xml:space="preserve"><value>Rządki</value></data>
+  <data name="GreenhouseView.NoRows" xml:space="preserve"><value>Brak rządków — dołóż pierwszy poniżej.</value></data>
+  <data name="GreenhouseView.RowNumber" xml:space="preserve"><value>Rządek {0}</value></data>
+  <data name="GreenhouseView.NoCrop" xml:space="preserve"><value>bez uprawy</value></data>
+  <data name="GreenhouseView.ClimateHeading" xml:space="preserve"><value>Klimat</value></data>
+  <data name="GreenhouseView.NoClimate" xml:space="preserve"><value>Brak czujnika klimatu — dołóż go poniżej (rodzaj: Klimat).</value></data>
+  <data name="GreenhouseView.ClimateTile" xml:space="preserve"><value>Temperatura i wilgotność powietrza</value></data>
+  <data name="GreenhouseView.ClimateCrop" xml:space="preserve"><value>klimat</value></data>
+  <data name="GreenhouseView.AttachHeading" xml:space="preserve"><value>Przypisz uprawę do szklarni</value></data>
+  <data name="GreenhouseView.AttachHelp" xml:space="preserve"><value>Wybierz uprawę czujnika (np. row-1), powiedz co na niej rośnie i gdzie stoi.</value></data>
+  <data name="GreenhouseView.CultivationId" xml:space="preserve"><value>Uprawa (id czujnika)</value></data>
+  <data name="GreenhouseView.CultivationIdPlaceholder" xml:space="preserve"><value>np. row-1</value></data>
+  <data name="GreenhouseView.DisplayName" xml:space="preserve"><value>Nazwa</value></data>
+  <data name="GreenhouseView.DisplayNamePlaceholder" xml:space="preserve"><value>np. Rządek pomidorów</value></data>
+  <data name="GreenhouseView.Kind" xml:space="preserve"><value>Rodzaj</value></data>
+  <data name="GreenhouseView.KindRow" xml:space="preserve"><value>Rządek</value></data>
+  <data name="GreenhouseView.KindClimate" xml:space="preserve"><value>Klimat</value></data>
+  <data name="GreenhouseView.Crop" xml:space="preserve"><value>Uprawa (co rośnie)</value></data>
+  <data name="GreenhouseView.CropPlaceholder" xml:space="preserve"><value>np. pomidor</value></data>
+  <data name="GreenhouseView.Position" xml:space="preserve"><value>Pozycja (nr rządka)</value></data>
+  <data name="GreenhouseView.Variety" xml:space="preserve"><value>Odmiana</value></data>
+  <data name="GreenhouseView.VarietyPlaceholder" xml:space="preserve"><value>np. Cherry „Sungold”</value></data>
+  <data name="GreenhouseView.PlantedAt" xml:space="preserve"><value>Data sadzenia</value></data>
+  <data name="GreenhouseView.PlantCount" xml:space="preserve"><value>Liczba roślin</value></data>
+  <data name="GreenhouseView.Stage" xml:space="preserve"><value>Faza wzrostu</value></data>
+  <data name="GreenhouseView.StageNone" xml:space="preserve"><value>— brak —</value></data>
+  <data name="Stage.seedling" xml:space="preserve"><value>Siewka</value></data>
+  <data name="Stage.vegetative" xml:space="preserve"><value>Wegetatywna</value></data>
+  <data name="Stage.flowering" xml:space="preserve"><value>Kwitnienie</value></data>
+  <data name="Stage.fruiting" xml:space="preserve"><value>Owocowanie</value></data>
+  <data name="Stage.harvest" xml:space="preserve"><value>Zbiór</value></data>
+  <data name="GreenhouseView.Attach" xml:space="preserve"><value>Przypisz</value></data>
+  <data name="GreenhouseView.IdRequired" xml:space="preserve"><value>Podaj id uprawy.</value></data>
+  <data name="GreenhouseView.Edit" xml:space="preserve"><value>Edytuj</value></data>
+  <data name="GreenhouseView.Remove" xml:space="preserve"><value>Odepnij</value></data>
+  <data name="GreenhouseView.Save" xml:space="preserve"><value>Zapisz</value></data>
+  <data name="GreenhouseView.Cancel" xml:space="preserve"><value>Anuluj</value></data>
+  <data name="GreenhouseView.Moisture" xml:space="preserve"><value>wilg. {0}%</value></data>
+  <data name="GreenhouseView.NoMoisture" xml:space="preserve"><value>brak odczytu</value></data>
+  <data name="GreenhouseView.Delete" xml:space="preserve"><value>Usuń szklarnię</value></data>
+  <data name="GreenhouseView.DeleteConfirm" xml:space="preserve"><value>Usunąć szklarnię? Jej rządki i klimat zostaną odpięte (dane i historia zostają).</value></data>
+  <data name="GreenhouseView.DeleteYes" xml:space="preserve"><value>Tak, usuń</value></data>
+  <data name="GreenhouseView.Photos" xml:space="preserve"><value>Zdjęcia</value></data>
+  <data name="GreenhouseView.NoPhotos" xml:space="preserve"><value>Brak zdjęć.</value></data>
+  <data name="GreenhouseView.PhotoDelete" xml:space="preserve"><value>Usuń</value></data>
+  <data name="GreenhouseView.PhotoUploading" xml:space="preserve"><value>Wgrywam…</value></data>
+  <data name="GreenhouseView.PhotoTooLarge" xml:space="preserve"><value>Plik za duży (maks. {0} MB).</value></data>
+  <data name="GreenhouseView.PhotoBadType" xml:space="preserve"><value>Nieobsługiwany format (JPEG/PNG/WebP).</value></data>
+  <data name="Harvest.Heading" xml:space="preserve"><value>Zbiory</value></data>
+  <data name="Harvest.Date" xml:space="preserve"><value>Data</value></data>
+  <data name="Harvest.Kg" xml:space="preserve"><value>Waga (kg)</value></data>
+  <data name="Harvest.Count" xml:space="preserve"><value>Ilość (szt.)</value></data>
+  <data name="Harvest.Quality" xml:space="preserve"><value>Jakość</value></data>
+  <data name="Harvest.QualityPlaceholder" xml:space="preserve"><value>np. A, rynkowa, 4/5</value></data>
+  <data name="Harvest.Notes" xml:space="preserve"><value>Notatki</value></data>
+  <data name="Harvest.Save" xml:space="preserve"><value>Zapisz zbiór</value></data>
+  <data name="Harvest.Empty" xml:space="preserve"><value>Brak zapisanych zbiorów.</value></data>
+  <data name="Harvest.Delete" xml:space="preserve"><value>Usuń</value></data>
+  <data name="Harvest.Total" xml:space="preserve"><value>Razem: {0}</value></data>
+  <data name="Harvest.CountUnit" xml:space="preserve"><value>szt.</value></data>
+  <data name="Harvest.NeedQuantity" xml:space="preserve"><value>Podaj wagę lub ilość.</value></data>
+  <data name="Observation.Heading" xml:space="preserve"><value>Dziennik uprawy</value></data>
+  <data name="Observation.Total" xml:space="preserve"><value>Wpisów: {0}</value></data>
+  <data name="Observation.Type" xml:space="preserve"><value>Typ</value></data>
+  <data name="Observation.Date" xml:space="preserve"><value>Data</value></data>
+  <data name="Observation.Note" xml:space="preserve"><value>Notatka</value></data>
+  <data name="Observation.NotePlaceholder" xml:space="preserve"><value>np. podlano 2 l</value></data>
+  <data name="Observation.Health" xml:space="preserve"><value>Kondycja (1–5)</value></data>
+  <data name="Observation.HealthNone" xml:space="preserve"><value>— brak —</value></data>
+  <data name="Observation.Save" xml:space="preserve"><value>Zapisz wpis</value></data>
+  <data name="Observation.Delete" xml:space="preserve"><value>Usuń</value></data>
+  <data name="Observation.Empty" xml:space="preserve"><value>Brak wpisów w dzienniku.</value></data>
+  <data name="ObsType.fertilization" xml:space="preserve"><value>Nawożenie</value></data>
+  <data name="ObsType.watering" xml:space="preserve"><value>Podlewanie</value></data>
+  <data name="ObsType.pest" xml:space="preserve"><value>Szkodnik</value></data>
+  <data name="ObsType.disease" xml:space="preserve"><value>Choroba</value></data>
+  <data name="ObsType.pruning" xml:space="preserve"><value>Przycinanie</value></data>
+  <data name="ObsType.transplant" xml:space="preserve"><value>Przesadzanie</value></data>
+  <data name="ObsType.loss" xml:space="preserve"><value>Strata</value></data>
+  <data name="ObsType.note" xml:space="preserve"><value>Notatka</value></data>
 </root>

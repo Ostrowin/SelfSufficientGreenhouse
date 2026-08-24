@@ -29,7 +29,9 @@ public class DashboardHostTests : IClassFixture<DashboardFactory>
 
         response.EnsureSuccessStatusCode();
         var html = await response.Content.ReadAsStringAsync();
-        Assert.Contains("Dashboard", html);
+        // A page-agnostic marker: the app shell/brand, so this survives changing
+        // which page owns "/" (the landing is the greenhouses list now).
+        Assert.Contains("SSGreenhouse", html);
         Assert.Contains("blazor.web", html);
     }
 
@@ -83,6 +85,7 @@ public class DashboardHostTests : IClassFixture<DashboardFactory>
 public class DashboardFactory : WebApplicationFactory<Program>
 {
     private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"ssgh-test-{Guid.NewGuid():N}.db");
+    private readonly string _mediaRoot = Path.Combine(Path.GetTempPath(), $"ssgh-media-{Guid.NewGuid():N}");
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -90,6 +93,8 @@ public class DashboardFactory : WebApplicationFactory<Program>
         builder.UseEnvironment(Environments.Production);
         builder.UseSetting("ConnectionStrings:Twin", $"Data Source={_dbPath}");
         builder.UseSetting("Dashboard:ApiBaseUrl", "http://stub.local");
+        builder.UseSetting("Media:Root", _mediaRoot); // throwaway photo store per test run
+        builder.UseSetting("Weather:Enabled", "false"); // never touch the network in tests
 
         builder.ConfigureTestServices(services =>
         {
@@ -117,9 +122,11 @@ public class DashboardFactory : WebApplicationFactory<Program>
     protected override void Dispose(bool disposing)
     {
         base.Dispose(disposing);
-        if (disposing && File.Exists(_dbPath))
+        if (disposing)
         {
             try { File.Delete(_dbPath); } catch (IOException) { /* best effort */ }
+            try { if (Directory.Exists(_mediaRoot)) Directory.Delete(_mediaRoot, recursive: true); }
+            catch (IOException) { /* best effort */ }
         }
     }
 }

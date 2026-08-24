@@ -74,6 +74,9 @@ class ControlLoop:
         self.air = air
         self.fan_rule = fan_rule
         self.arbiter = arbiter
+        # True while we are refusing to act on untrusted data — used to log the
+        # sensor_fault safety event once per outage, not once per tick.
+        self._sensor_fault_active = False
 
     # --- lifecycle safety -------------------------------------------------
 
@@ -134,6 +137,7 @@ class ControlLoop:
             return
 
         moisture = soil_reading.value
+        self._sensor_fault_active = False  # trusted data again -> outage over
 
         # 2a. Optional climate domain: read air, decide the fan.
         fan_want: bool | None = None
@@ -186,9 +190,13 @@ class ControlLoop:
     # --- helpers ------------------------------------------------------------
 
     def _enter_safe_state(self, t: datetime, bad: Reading) -> None:
-        self.log.append(events.safety_event(
-            t, self.cid, "sensor_fault", "close_valve",
-            f"{bad.sensor} quality '{bad.quality}' — refusing to act on untrusted data"))
+        # Log once per outage — a 2 h probe failure is one incident, not 24.
+        # (The degraded readings themselves are still logged every tick.)
+        if not self._sensor_fault_active:
+            self.log.append(events.safety_event(
+                t, self.cid, "sensor_fault", "close_valve",
+                f"{bad.sensor} quality '{bad.quality}' — refusing to act on untrusted data"))
+            self._sensor_fault_active = True
         self._apply_valve(t, False)
         self.watering = False
 

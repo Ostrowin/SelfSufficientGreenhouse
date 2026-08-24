@@ -62,53 +62,94 @@ class SimAirSensor(Sensor):
 
 @dataclass
 class MetricSpec:
-    """How to turn one raw register value into a Reading."""
+    """How to turn one raw register value into a Reading.
+
+    `offset` is the field-calibration correction (ToDo Faza 1: measured against
+    a known reference, stored in config). `valid_range` is the PHYSICAL range —
+    a value outside it is a broken sensor, not a greenhouse condition.
+    """
     unit: str
     scale: float = 1.0
+    offset: float = 0.0
+    valid_range: tuple[float, float] | None = None
 
 
-class ModbusSoilSensor(Sensor):
-    """A 7-in-1 RS485 (Modbus RTU) soil probe: moisture, temperature, pH, EC, NPK.
+class ModbusSensor(Sensor):
+    """Any RS485 (Modbus RTU) sensor: the 7-in-1 soil probe, an air
+    temperature/humidity probe (e.g. XY-MD02) — one bus, one driver.
 
-    Hardware-free by design. The `reader` is a callable that returns a dict of
-    ``{metric_name: raw_value}`` (or raises on a Modbus timeout / CRC error).
-    On real hardware that callable wraps `minimalmodbus`; in tests it is a fake.
-    This class just applies scaling and tags quality — no wire code lives here,
-    so it is fully unit-testable before the hardware arrives.
+    Hardware-free by design. The `reader` is a callable returning
+    ``{metric_name: raw_register_value}`` (or raising on a Modbus timeout /
+    CRC error). On real hardware that callable is a MinimalModbusReader; in
+    the simulation it comes from SimModbusBus; in tests it is a plain fake.
+    This class only scales, calibrates and tags quality — no wire code here.
 
-    On a read failure every metric is emitted with quality ``"fault"`` so the
-    control loop and Safety Guardian can fall back to a safe state instead of
-    trusting stale numbers.
+    Quality rules (docs/twin-schema.md: ok | stale | fault):
+      * read OK, value physically plausible          -> "ok"
+      * read OK, value outside `valid_range`         -> "fault" (value kept, untrusted)
+      * device silent, we have recent good values    -> "stale" (last known values,
+        at most `stale_reads_allowed` polls — one CRC hiccup is not an emergency)
+      * device silent longer, or no history          -> "fault" with value 0.0
     """
 
-    def __init__(self, reader, specs: dict[str, MetricSpec]) -> None:
+    def __init__(self, reader, specs: dict[str, MetricSpec], stale_reads_allowed: int = 3) -> None:
         self._reader = reader
         self._specs = specs
+        self._stale_reads_allowed = stale_reads_allowed
+        self._failed_polls = 0
+        self._last_good: dict[str, Reading] = {}
 
     def read(self) -> list[Reading]:
         try:
             raw = self._reader()
         except Exception:
-            return [Reading(name, 0.0, s.unit, "fault") for name, s in self._specs.items()]
+            self._failed_polls += 1
+            return self._degraded_readings()
 
+        self._failed_polls = 0
         out: list[Reading] = []
         for name, spec in self._specs.items():
-            if name in raw:
-                out.append(Reading(name, round(raw[name] * spec.scale, 2), spec.unit, "ok"))
-            else:
+            if name not in raw:
                 out.append(Reading(name, 0.0, spec.unit, "fault"))
+                continue
+
+            value = round(raw[name] * spec.scale + spec.offset, 2)
+            if spec.valid_range is not None and not (spec.valid_range[0] <= value <= spec.valid_range[1]):
+                # Physically impossible -> broken sensor. Keep the value so the
+                # Twin records what the device actually said, but never trust it.
+                out.append(Reading(name, value, spec.unit, "fault"))
+                continue
+
+            reading = Reading(name, value, spec.unit, "ok")
+            self._last_good[name] = reading
+            out.append(reading)
         return out
 
+    def _degraded_readings(self) -> list[Reading]:
+        # "stale" only when we have a recent good value for EVERY metric —
+        # a partial memory would silently mix trusted and missing data.
+        have_full_history = all(name in self._last_good for name in self._specs)
+        if have_full_history and self._failed_polls <= self._stale_reads_allowed:
+            return [Reading(r.sensor, r.value, r.unit, "stale")
+                    for r in (self._last_good[name] for name in self._specs)]
+        return [Reading(name, 0.0, spec.unit, "fault") for name, spec in self._specs.items()]
 
-# Default register map for a typical 7-in-1 RS485 soil probe. Wire it up in
-# run.py once the hardware is connected; the exact scales come from the device
-# datasheet and calibration (see ToDo Faza 1 / DEC-005).
+
+# Metric maps for the two RS485 devices we plan for. Raw-register scales are
+# typical for these device families — confirm against the datasheet and store
+# calibration offsets in config once the hardware arrives (ToDo Faza 1, DEC-005).
 DEFAULT_SOIL_SPECS: dict[str, MetricSpec] = {
-    SOIL_MOISTURE:     MetricSpec("%", 0.1),
-    "soil_temperature": MetricSpec("C", 0.1),
-    "soil_ph":          MetricSpec("pH", 0.1),
-    "soil_ec":          MetricSpec("uS/cm", 1.0),
-    "soil_n":           MetricSpec("mg/kg", 1.0),
-    "soil_p":           MetricSpec("mg/kg", 1.0),
-    "soil_k":           MetricSpec("mg/kg", 1.0),
+    SOIL_MOISTURE:      MetricSpec("%", 0.1, valid_range=(0.0, 100.0)),
+    "soil_temperature": MetricSpec("C", 0.1, valid_range=(-20.0, 60.0)),
+    "soil_ph":          MetricSpec("pH", 0.1, valid_range=(0.0, 14.0)),
+    "soil_ec":          MetricSpec("uS/cm", 1.0, valid_range=(0.0, 20000.0)),
+    "soil_n":           MetricSpec("mg/kg", 1.0, valid_range=(0.0, 3000.0)),
+    "soil_p":           MetricSpec("mg/kg", 1.0, valid_range=(0.0, 3000.0)),
+    "soil_k":           MetricSpec("mg/kg", 1.0, valid_range=(0.0, 3000.0)),
+}
+
+# Air probe over the same bus (e.g. XY-MD02: temperature + humidity, 0.1 scale).
+DEFAULT_AIR_SPECS: dict[str, MetricSpec] = {
+    AIR_TEMPERATURE: MetricSpec("C", 0.1, valid_range=(-30.0, 70.0)),
+    AIR_HUMIDITY:    MetricSpec("%", 0.1, valid_range=(0.0, 100.0)),
 }

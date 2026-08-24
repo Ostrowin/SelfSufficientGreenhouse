@@ -1,6 +1,6 @@
 # SSGreenhouse
 
-> ⚠️ Mirror PL może być nieaktualny — wiążąca jest wersja angielska w katalogu głównym (ostatnie zmiany: przegląd architektury 2026-07 + DEC-007, patrz `ToDo.md`).
+> ⚠️ Mirror PL może być nieaktualny — wiążąca jest wersja angielska w katalogu głównym (ostatnie zmiany: przegląd architektury 2026-07 + DEC-008 „RS485 standardem", patrz `ToDo.md`).
 
 Wersja: 0.2
 
@@ -230,5 +230,106 @@ Uzasadnienie: system fizyczny bez nadzoru musi zawodzić bezpiecznie. Gdyby
 decyzje mieszkały na serwerze, blip sieci zatrzymałby działanie szklarni. To
 odwzorowuje granicę Bramka Urządzeń / krawędź kontra Cyfrowy Bliźniak +
 Inteligencja z `architecture.md`.
+
+Status: Zaakceptowana
+
+---
+
+## DEC-005
+
+Analiza gleby przez pojedynczy cyfrowy czujnik RS485 (Modbus RTU), a nie zestaw
+sond analogowych za ADC.
+
+- Jedno urządzenie 7-w-1 dostarcza **wilgotność, temperaturę, pH, EC i NPK
+  (azot / fosfor / potas)** po RS485 / Modbus RTU (adapter USB-RS485 albo MAX485 /
+  HAT RS485 na UART Pi).
+- Konsekwencje:
+  1. **Brak potrzeby ADC (ADS1115)** — czujnik jest cyfrowy.
+  2. **Jedno fizyczne urządzenie → wiele odczytów na tik.** Szew `Sensor` i schemat
+     Bliźniaka muszą obsłużyć wiele metryk z jednego źródła.
+  3. **Dane odżywcze (pH/EC/NPK) pojawiają się już w Fazie 1**, wcześniej niż
+     zakładała roadmapa. Schemat Bliźniaka musi je pomieścić od początku.
+  4. Transport szeregowy/Modbus wymaga bibliotek zewnętrznych (`pyserial` +
+     `minimalmodbus`/`pymodbus`), co **łamie dotychczasową właściwość „tylko biblioteka
+     standardowa"**. Zaakceptowane świadomie — wartość dla użytkownika ponad czystość.
+
+Uzasadnienie: wszystko-w-jednym cyfrowa sonda jest prostsza do podłączenia i
+kalibracji niż kilka sond analogowych plus ADC, a przyciąga bogate w wiedzę sygnały
+chemii gleby małym kosztem.
+
+Status: Zaakceptowana (kierunek docelowy; sprzęt w drodze)
+
+---
+
+## DEC-006
+
+Model przestrzenny: szklarnia zawiera rządki, a **rządek TO uprawa (cultivation)**.
+
+- Hierarchia: **Szklarnia** (wymiary) → **Rządek = Uprawa** (wymiary/pozycja, jedna
+  roślina, własny Profil Uprawy, własny Bliźniak, własny czujnik). Jedno warzywo =
+  jeden rządek = jedna uprawa = wszystkie jej dane w jednym miejscu.
+- Reużywa istniejący model, nie tworzy równoległego: uprawa już ma Bliźniaka
+  (DEC-003) i przypina profil, a `SensorMetadata.LocationCultivationId` już wiąże
+  czujnik z uprawą.
+- Zakres (prosto): najpierw **strukturalnie, nie geometria pikselowa**. Wymiary jako
+  opcjonalne metadane — nic ich jeszcze nie automatyzuje. Model + API na serwerze
+  najpierw, bogaty edytor wizualny później.
+
+Uzasadnienie: czujniki/aktuatory są fizyczne i umiejscowione; uprawy per rządek
+czynią naturalnym „przypisz roślinę + profil + czujnik do miejsca".
+
+Status: Zaakceptowana — krok 1 wdrożony 2026-07-12 (model serwera `Greenhouse` +
+`Cultivation`, REST API, przypięcie profil↔uprawa). Mapa statusu i bogaty edytor
+wizualny później, wg zakresu „strukturalnie przed geometrią pikselową".
+
+---
+
+## DEC-007
+
+Uwierzytelnianie odłożone do **W-control** — pierwszej ścieżki komend serwer→krawędź.
+Dopóki dashboard tylko czyta, a system działa lokalnie (LAN) w dev, dashboard i
+ingest zostają otwarte; proste logowanie (login + hasło, jedno konto) plus HTTPS i
+uwierzytelniony ingest wchodzą razem z endpointem komend — bo wydawanie poleceń, a nie
+czytanie historii, jest realną granicą bezpieczeństwa.
+
+Pełne uzasadnienie i cztery wyzwalacze unieważniające (ekspozycja poza LAN, endpoint
+komend, prawdziwy sprzęt zasilający dane uczące, niekontrolowane urządzenia w sieci):
+`web-dashboard-plan.md` §13.
+
+Status: Zaakceptowana
+
+---
+
+## DEC-008
+
+**RS485 / Modbus RTU jest standardową magistralą czujników projektu.** Nowe czujniki
+środowiskowe domyślnie idą po RS485 / Modbus RTU, chyba że jest konkretny powód, by
+zrobić inaczej.
+
+- Uogólnia DEC-005 (który wybrał sondę glebową RS485) z jednorazowego wyboru na
+  domyślny. Pierwsze zastosowanie poza glebą: **czujnik temperatury i wilgotności
+  powietrza RS485** (IP67, np. XY-MD02), wejście klimatu Fazy 2 — kupiony, by wisieć
+  na *tej samej* magistrali co sonda glebowa, a nie na osobnej I2C (DHT22/SHT31 było
+  wcześniejszym założeniem Fazy 2; zastąpione tutaj).
+- Dlaczego to standard, a nie tylko powtórzony wybór:
+  1. **Jedna magistrala, wiele urządzeń.** RS485 jest wielopunktowy — każdy czujnik
+     dzieli jeden adapter USB-RS485 / HAT MAX485 na UART Pi, każdy na własnym adresie
+     slave. Brak nowego szwu sprzętowego i pinów GPIO per czujnik.
+  2. **Jeden szew sterownika.** `ModbusSensor` (`greenhouse/devices/`) jest już
+     bezsprzętowy: `reader` (callable) → `{metryka: wartość}`, potem skalowanie i tag
+     `quality`. Nowy czujnik to ta sama klasa z inną mapą rejestrów + adresem slave.
+  3. **Koszt „tylko stdlib" już zapłacony.** DEC-005 świadomie przyjął `pyserial` +
+     `minimalmodbus`; standaryzacja na RS485 nie dokłada zależności.
+- Konsekwencje / strażniki:
+  - Każde urządzenie potrzebuje **odrębnego, konfigurowalnego adresu slave** i mapy
+    rejestrów w `config.json` (patrz ToDo Faza 1).
+  - Czujniki I2C / GPIO nie są zakazane — to wyjątek, brany tylko gdy nie ma
+    odpowiedniej części RS485, i musi być uzasadniony wobec tej decyzji.
+  - Wielometrykowy schemat `reading` (konsekwencja #2 DEC-005) już obejmuje wiele
+    czujników; dodanie urządzenia na magistrali nie wymaga zmiany schematu.
+
+Uzasadnienie: jeden standard okablowania trzyma Bramkę Urządzeń prostą, testowalną i
+tanią w rozbudowie — dodanie czujnika staje się „nowy adres + mapa rejestrów + config",
+a nie „nowy interfejs".
 
 Status: Zaakceptowana

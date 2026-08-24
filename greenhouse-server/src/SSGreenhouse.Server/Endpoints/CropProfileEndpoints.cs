@@ -1,3 +1,4 @@
+using System.Text.Json;
 using SSGreenhouse.Server.Contracts;
 using SSGreenhouse.Server.Services;
 
@@ -28,6 +29,15 @@ public static class CropProfileEndpoints
             .WithDescription("Fetch the currently active version of a crop profile")
             .WithSummary("Get active profile")
             .Produces(200, typeof(ProfileSummary), "application/json")
+            .Produces(404, typeof(ApiError), "application/json")
+            .WithOpenApi();
+
+        // GET /api/profiles/{id}/detail — active profile WITH its parsed strategy bands
+        group.MapGet("/{id}/detail", GetActiveProfileDetailAsync)
+            .WithName("GetActiveProfileDetail")
+            .WithDescription("Fetch the active profile with its environmental/irrigation/nutrition/stage targets")
+            .WithSummary("Get active profile detail")
+            .Produces(200, typeof(ProfileDetail), "application/json")
             .Produces(404, typeof(ApiError), "application/json")
             .WithOpenApi();
 
@@ -127,6 +137,17 @@ public static class CropProfileEndpoints
             return ApiResults.NotFound("PROFILE_NOT_FOUND", $"No active profile found for {id}");
 
         return Results.Ok(ProfileSummary.FromDomain(profile));
+    }
+
+    private static async Task<IResult> GetActiveProfileDetailAsync(
+        string id,
+        CropProfileService service)
+    {
+        var profile = await service.GetActiveProfileAsync(id);
+        if (profile is null)
+            return ApiResults.NotFound("PROFILE_NOT_FOUND", $"No active profile found for {id}");
+
+        return Results.Ok(ProfileDetail.FromDomain(profile));
     }
 
     private static async Task<IResult> GetProfileHistoryAsync(
@@ -299,4 +320,31 @@ public record ProfileSummary(
     public static ProfileSummary FromDomain(SSGreenhouse.Server.Domain.CropProfile p) => new(
         p.Id, p.Name, p.Crop, p.OptimizationGoal, p.Version, p.IsActive,
         p.CreatedAtUtc, p.UpdatedBy, p.UpdatedAtUtc);
+}
+
+/// <summary>A profile with its strategy targets parsed for display (single constructor —
+/// dashboard-deserializable). The strategy fields are raw JSON, like <c>EventView.Payload</c>.</summary>
+public record ProfileDetail(
+    string Id,
+    string Name,
+    string Crop,
+    string OptimizationGoal,
+    int Version,
+    bool IsActive,
+    JsonElement EnvironmentalTargets,
+    JsonElement IrrigationStrategy,
+    JsonElement NutritionStrategy,
+    JsonElement GrowthStages,
+    string? Notes)
+{
+    public static ProfileDetail FromDomain(SSGreenhouse.Server.Domain.CropProfile p) => new(
+        p.Id, p.Name, p.Crop, p.OptimizationGoal, p.Version, p.IsActive,
+        Parse(p.EnvironmentalTargetsJson), Parse(p.IrrigationStrategyJson),
+        Parse(p.NutritionStrategyJson), Parse(p.GrowthStagesJson), p.Notes);
+
+    private static JsonElement Parse(string json)
+    {
+        try { return JsonSerializer.Deserialize<JsonElement>(json); }
+        catch (JsonException) { return JsonSerializer.Deserialize<JsonElement>("{}"); }
+    }
 }

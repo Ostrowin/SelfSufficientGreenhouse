@@ -1,0 +1,580 @@
+@page "/szklarnia/{Id}"
+@using SSGreenhouse.Server.Domain
+@inject GreenhouseApiClient Api
+@inject IStringLocalizer<SharedResource> L
+@inject NavigationManager Nav
+
+<PageTitle>SSGreenhouse — @(_detail?.Greenhouse.Name ?? Id)</PageTitle>
+
+<div class="page-head">
+    <div>
+        <p class="muted"><a href="/szklarnie">← @L["Greenhouses.Title"]</a></p>
+        <h1>@(_detail?.Greenhouse.Name ?? Id)</h1>
+        <p class="lead">@L["GreenhouseView.Lead"]</p>
+    </div>
+</div>
+
+@if (_error is not null)
+{
+    <div class="banner banner--bad">⚠️ @_error</div>
+}
+
+@if (_detail is not null)
+{
+    <h2 class="section-title">@L["GreenhouseView.RowsHeading"]</h2>
+    @if (_rows.Count == 0)
+    {
+        <p class="muted">@L["GreenhouseView.NoRows"]</p>
+    }
+    else
+    {
+        <div class="stat-grid">
+            @foreach (var row in _rows)
+            {
+                <div class="card @ToneClass(row) @(_editingId == row.CultivationId ? "card--editing" : "")">
+                    @if (_editingId == row.CultivationId)
+                    {
+                        @EditForm(isRow: true)
+                    }
+                    else
+                    {
+                        <div class="profile-top">
+                            <a class="profile-name" href="/uprawa?cultivation=@Uri.EscapeDataString(row.CultivationId)">@(row.Name ?? row.CultivationId)</a>
+                            <span class="badge">@L["GreenhouseView.RowNumber", (row.RowIndex ?? 0) + 1]</span>
+                        </div>
+                        <div class="profile-meta">
+                            🌱 @(string.IsNullOrWhiteSpace(row.Crop) ? L["GreenhouseView.NoCrop"] : row.Crop) · @MoistureLabel(row)
+                        </div>
+                        <div class="tile-actions">
+                            <button class="btn btn--sm btn--ghost" @onclick="() => StartEditAsync(row, isRow: true)">@L["GreenhouseView.Edit"]</button>
+                            <button class="btn btn--sm btn--ghost" @onclick="() => RemoveAsync(row)" disabled="@_saving">@L["GreenhouseView.Remove"]</button>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    }
+
+    <h2 class="section-title">@L["GreenhouseView.ClimateHeading"]</h2>
+    @if (_climate.Count == 0)
+    {
+        <p class="muted">@L["GreenhouseView.NoClimate"]</p>
+    }
+    else
+    {
+        <div class="stat-grid">
+            @foreach (var c in _climate)
+            {
+                <div class="card @(_editingId == c.CultivationId ? "card--editing" : "")">
+                    @if (_editingId == c.CultivationId)
+                    {
+                        @EditForm(isRow: false)
+                    }
+                    else
+                    {
+                        <div class="profile-top">
+                            <a class="profile-name" href="/uprawa?cultivation=@Uri.EscapeDataString(c.CultivationId)">🌡️ @(c.Name ?? c.CultivationId)</a>
+                        </div>
+                        <div class="profile-meta">@L["GreenhouseView.ClimateTile"]</div>
+                        <div class="tile-actions">
+                            <button class="btn btn--sm btn--ghost" @onclick="() => StartEditAsync(c, isRow: false)">@L["GreenhouseView.Edit"]</button>
+                            <button class="btn btn--sm btn--ghost" @onclick="() => RemoveAsync(c)" disabled="@_saving">@L["GreenhouseView.Remove"]</button>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    }
+
+    <section class="card">
+        <h2>@L["GreenhouseView.AttachHeading"]</h2>
+        <p class="chart-note">@L["GreenhouseView.AttachHelp"]</p>
+        <div class="form-grid">
+            <label>
+                @L["GreenhouseView.CultivationId"]
+                <input class="input" list="unassigned-cults" @bind="_attachId" placeholder="@L["GreenhouseView.CultivationIdPlaceholder"]" />
+                <datalist id="unassigned-cults">
+                    @foreach (var u in _unassigned)
+                    {
+                        <option value="@u.CultivationId">@(u.Name ?? u.CultivationId)</option>
+                    }
+                </datalist>
+            </label>
+            <label>
+                @L["GreenhouseView.DisplayName"]
+                <input class="input" @bind="_attachName" placeholder="@L["GreenhouseView.DisplayNamePlaceholder"]" />
+            </label>
+            <label>
+                @L["GreenhouseView.Kind"]
+                <select class="select" @bind="_attachKind">
+                    <option value="row">@L["GreenhouseView.KindRow"]</option>
+                    <option value="climate">@L["GreenhouseView.KindClimate"]</option>
+                </select>
+            </label>
+            @if (_attachKind == "row")
+            {
+                <label>
+                    @L["GreenhouseView.Crop"]
+                    <select class="select" @bind="_attachCropId">
+                        <option value="">@L["GreenhouseView.NoCrop"]</option>
+                        @foreach (var group in _crops.GroupBy(c => c.Category))
+                        {
+                            <optgroup label="@group.Key">
+                                @foreach (var crop in group)
+                                {
+                                    <option value="@crop.Id">@crop.Name</option>
+                                }
+                            </optgroup>
+                        }
+                    </select>
+                </label>
+                <label>
+                    @L["GreenhouseView.Position"]
+                    <input class="input" type="number" min="1" @bind="_attachPosition" />
+                </label>
+                <label>
+                    @L["GreenhouseView.Variety"]
+                    <input class="input" @bind="_attachVariety" placeholder="@L["GreenhouseView.VarietyPlaceholder"]" />
+                </label>
+                <label>
+                    @L["GreenhouseView.PlantedAt"]
+                    <input class="input" type="date" @bind="_attachPlantedAt" @bind:format="yyyy-MM-dd" />
+                </label>
+                <label>
+                    @L["GreenhouseView.PlantCount"]
+                    <input class="input" type="number" min="0" @bind="_attachPlantCount" />
+                </label>
+                <label>
+                    @L["GreenhouseView.Stage"]
+                    <select class="select" @bind="_attachStage">@StageOptions</select>
+                </label>
+            }
+        </div>
+        <button class="btn" @onclick="AttachAsync" disabled="@_attaching">
+            @(_attaching ? L["Greenhouses.Creating"] : L["GreenhouseView.Attach"])
+        </button>
+    </section>
+
+    <section class="card">
+        @if (_confirmingDelete)
+        {
+            <p class="muted">@L["GreenhouseView.DeleteConfirm"]</p>
+            <div class="tile-actions">
+                <button class="btn" @onclick="DeleteGreenhouseAsync" disabled="@_saving">@L["GreenhouseView.DeleteYes"]</button>
+                <button class="btn btn--ghost" @onclick="() => _confirmingDelete = false" disabled="@_saving">@L["GreenhouseView.Cancel"]</button>
+            </div>
+        }
+        else
+        {
+            <button class="btn btn--ghost" @onclick="() => _confirmingDelete = true">@L["GreenhouseView.Delete"]</button>
+        }
+    </section>
+}
+else if (_loading)
+{
+    <p class="muted">@L["Common.Loading"]</p>
+}
+
+@code {
+    [Parameter] public string Id { get; set; } = "";
+
+    private GreenhouseDetail? _detail;
+    private List<CultivationListItem> _rows = [];
+    private List<CultivationListItem> _climate = [];
+    private List<CultivationListItem> _unassigned = [];
+    private List<CropSummary> _crops = [];
+    private readonly Dictionary<string, double?> _moisture = new();
+    private bool _loading = true;
+    private string? _error;
+
+    // Attach form
+    private string _attachId = "";
+    private string _attachName = "";
+    private string _attachCropId = "";
+    private string _attachKind = "row";
+    private int _attachPosition = 1;
+    private string _attachVariety = "";
+    private DateTime? _attachPlantedAt;
+    private int? _attachPlantCount;
+    private string _attachStage = "";
+    private bool _attaching;
+
+    // Inline edit
+    private string? _editingId;
+    private string _editName = "";
+    private string _editCropId = "";
+    private int _editPosition = 1;
+    private string _editVariety = "";
+    private DateTime? _editPlantedAt;
+    private int? _editPlantCount;
+    private string _editStage = "";
+    private bool _saving;
+    private bool _confirmingDelete;
+
+    // Photos (row edit only)
+    private const long MaxImageBytes = 10 * 1024 * 1024;
+    private List<ImageSummary> _editImages = [];
+    private bool _uploading;
+
+    protected override async Task OnParametersSetAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        var detail = await Api.GetGreenhouseAsync(Id);
+        if (detail.IsSuccess && detail.Data is not null)
+        {
+            _detail = detail.Data;
+            _rows = _detail.Rows.Where(r => r.RowIndex is not null).OrderBy(r => r.RowIndex).ToList();
+            _climate = _detail.Rows.Where(r => r.RowIndex is null).ToList();
+            _attachPosition = _rows.Count == 0 ? 1 : _rows.Max(r => r.RowIndex ?? 0) + 2;
+            _error = null;
+            await LoadMoistureAsync();
+        }
+        else
+        {
+            _error = detail.ErrorMessage;
+        }
+
+        // Cultivations not yet placed in any greenhouse — the pick list for "attach".
+        var all = await Api.ListCultivationsAsync();
+        _unassigned = all is { IsSuccess: true, Data: not null }
+            ? all.Data.Where(c => c.GreenhouseId is null).ToList()
+            : [];
+
+        // Crop catalog for the picker (static — load once).
+        if (_crops.Count == 0)
+        {
+            var crops = await Api.ListCropsAsync();
+            if (crops is { IsSuccess: true, Data: not null })
+                _crops = crops.Data;
+        }
+
+        _loading = false;
+    }
+
+    // Per-row latest moisture drives the tile colour. A handful of rows = a handful
+    // of cheap summary calls; batch later if a greenhouse ever holds dozens.
+    private async Task LoadMoistureAsync()
+    {
+        _moisture.Clear();
+        foreach (var row in _rows)
+        {
+            var summary = await Api.GetCultivationSummaryAsync(row.CultivationId);
+            _moisture[row.CultivationId] = summary is { IsSuccess: true, Data: not null }
+                ? summary.Data.LatestMoisture : null;
+        }
+    }
+
+    private async Task StartEditAsync(CultivationListItem item, bool isRow)
+    {
+        _editingId = item.CultivationId;
+        _editName = item.Name ?? item.CultivationId;
+        _editCropId = item.CropId ?? "";
+        _editPosition = (item.RowIndex ?? 0) + 1;
+        _editVariety = item.Variety ?? "";
+        _editPlantedAt = item.PlantedAtUtc?.UtcDateTime.Date;
+        _editPlantCount = item.PlantCount;
+        _editStage = item.Stage ?? "";
+        _editImages = [];
+        if (isRow)
+            await LoadImagesAsync();
+    }
+
+    private async Task LoadImagesAsync()
+    {
+        if (_editingId is null) return;
+        var response = await Api.ListImagesAsync(_editingId);
+        _editImages = response is { IsSuccess: true, Data: not null } ? response.Data : [];
+    }
+
+    private async Task OnPhotoSelectedAsync(InputFileChangeEventArgs e)
+    {
+        if (_editingId is null || e.File is null) return;
+        var file = e.File;
+
+        // Client-side guardrails for instant feedback; the server enforces the same rules.
+        if (file.Size > MaxImageBytes)
+        {
+            _error = L["GreenhouseView.PhotoTooLarge", MaxImageBytes / (1024 * 1024)];
+            return;
+        }
+        if (!file.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+        {
+            _error = L["GreenhouseView.PhotoBadType"];
+            return;
+        }
+
+        _uploading = true;
+        _error = null;
+        try
+        {
+            // Buffer to memory: the circuit-backed browser stream isn't seekable, and the
+            // multipart client needs a readable/replayable stream.
+            using var buffer = new MemoryStream();
+            await using (var source = file.OpenReadStream(MaxImageBytes))
+                await source.CopyToAsync(buffer);
+            buffer.Position = 0;
+
+            var response = await Api.UploadImageAsync(_editingId, buffer, file.Name, file.ContentType);
+            if (response.IsSuccess)
+                await LoadImagesAsync();
+            else
+                _error = response.ErrorMessage;
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _uploading = false;
+        }
+    }
+
+    private async Task DeleteImageAsync(int imageId)
+    {
+        _uploading = true;
+        var response = await Api.DeleteImageAsync(imageId);
+        _uploading = false;
+        if (response.IsSuccess)
+            await LoadImagesAsync();
+        else
+            _error = response.ErrorMessage;
+    }
+
+    private void CancelEdit() => _editingId = null;
+
+    private async Task SaveEditAsync(bool isRow)
+    {
+        if (_editingId is null) return;
+        var picked = _crops.FirstOrDefault(c => c.Id == _editCropId);
+        var cropName = isRow ? (picked?.Name ?? L["GreenhouseView.NoCrop"].Value) : L["GreenhouseView.ClimateCrop"].Value;
+        string? cropId = isRow ? picked?.Id : null;
+        int? rowIndex = isRow ? _editPosition - 1 : null;
+
+        _saving = true;
+        _error = null;
+        var request = new UpdateCultivationRequest(
+            _editName.Trim(), cropName, Id, rowIndex, cropId,
+            Variety: isRow ? NullIfBlank(_editVariety) : null,
+            PlantedAtUtc: isRow ? ToUtcDate(_editPlantedAt) : null,
+            PlantCount: isRow ? _editPlantCount : null,
+            Stage: isRow ? NullIfBlank(_editStage) : null);
+        var response = await Api.UpdateCultivationAsync(_editingId, request);
+        _saving = false;
+
+        if (response.IsSuccess)
+        {
+            _editingId = null;
+            await LoadAsync();
+        }
+        else
+        {
+            _error = response.ErrorMessage;
+        }
+    }
+
+    // Drop a row/climate from this greenhouse (keep the cultivation + its history).
+    private async Task RemoveAsync(CultivationListItem item)
+    {
+        _saving = true;
+        _error = null;
+        var name = item.Name ?? item.CultivationId;
+        var crop = string.IsNullOrWhiteSpace(item.Crop) ? L["GreenhouseView.NoCrop"].Value : item.Crop!;
+        // Unassigning only drops the greenhouse link — the row's lifecycle (variety,
+        // planting, stage) must survive the round-trip, so carry it through verbatim.
+        var request = new UpdateCultivationRequest(
+            name, crop, GreenhouseId: null, RowIndex: null, CropId: item.CropId,
+            Variety: item.Variety, PlantedAtUtc: item.PlantedAtUtc,
+            PlantCount: item.PlantCount, Stage: item.Stage);
+        var response = await Api.UpdateCultivationAsync(item.CultivationId, request);
+        _saving = false;
+
+        if (response.IsSuccess)
+            await LoadAsync();
+        else
+            _error = response.ErrorMessage;
+    }
+
+    // Delete the greenhouse; its rows/climate are unassigned server-side (kept).
+    private async Task DeleteGreenhouseAsync()
+    {
+        _saving = true;
+        var response = await Api.DeleteGreenhouseAsync(Id);
+        _saving = false;
+        if (response.IsSuccess)
+        {
+            Nav.NavigateTo("/");
+        }
+        else
+        {
+            _error = response.ErrorMessage;
+            _confirmingDelete = false;
+        }
+    }
+
+    private async Task AttachAsync()
+    {
+        var cultId = _attachId.Trim();
+        if (string.IsNullOrWhiteSpace(cultId))
+        {
+            _error = L["GreenhouseView.IdRequired"];
+            return;
+        }
+
+        var isRow = _attachKind == "row";
+        var name = string.IsNullOrWhiteSpace(_attachName) ? cultId : _attachName.Trim();
+        var picked = _crops.FirstOrDefault(c => c.Id == _attachCropId);
+        var cropName = isRow ? (picked?.Name ?? L["GreenhouseView.NoCrop"].Value) : L["GreenhouseView.ClimateCrop"].Value;
+        string? cropId = isRow ? picked?.Id : null;
+        int? rowIndex = isRow ? _attachPosition - 1 : null;
+        string? variety = isRow ? NullIfBlank(_attachVariety) : null;
+        DateTimeOffset? plantedAt = isRow ? ToUtcDate(_attachPlantedAt) : null;
+        int? plantCount = isRow ? _attachPlantCount : null;
+        string? stage = isRow ? NullIfBlank(_attachStage) : null;
+
+        _attaching = true;
+        _error = null;
+        var response = await Api.CreateCultivationAsync(new CreateCultivationRequest(
+            cultId, name, cropName, Id, rowIndex, cropId, variety, plantedAt, plantCount, stage));
+
+        // "Attach" is really "place this cultivation here". The id may already be declared
+        // (a row-1 pulled from the Pi config, or one already placed in another greenhouse),
+        // which the create endpoint rejects with 409 — fall back to updating its placement.
+        if (!response.IsSuccess && response.StatusCode == 409)
+        {
+            response = await Api.UpdateCultivationAsync(cultId, new UpdateCultivationRequest(
+                name, cropName, Id, rowIndex, cropId, variety, plantedAt, plantCount, stage));
+        }
+        _attaching = false;
+
+        if (response.IsSuccess)
+        {
+            _attachId = _attachName = _attachCropId = _attachVariety = _attachStage = "";
+            _attachPlantedAt = null;
+            _attachPlantCount = null;
+            _attachKind = "row";
+            await LoadAsync();
+        }
+        else
+        {
+            _error = response.ErrorMessage;
+        }
+    }
+
+    private string ToneClass(CultivationListItem row)
+    {
+        if (!_moisture.TryGetValue(row.CultivationId, out var m) || m is null) return "card--neutral";
+        return m < 30 ? "card--bad" : m > 75 ? "card--warn" : "card--good";
+    }
+
+    private string MoistureLabel(CultivationListItem row) =>
+        _moisture.TryGetValue(row.CultivationId, out var m) && m is { } v
+            ? L["GreenhouseView.Moisture", v.ToString("0.#")].Value
+            : L["GreenhouseView.NoMoisture"].Value;
+
+    // Shared <option> set for the stage picker: an empty "not set" entry plus the
+    // canonical stages, labels localized under "Stage.<slug>".
+    private RenderFragment StageOptions => __builder =>
+    {
+        <option value="">@L["GreenhouseView.StageNone"]</option>
+        @foreach (var stage in CultivationStages.All)
+        {
+            <option value="@stage">@L[$"Stage.{stage}"]</option>
+        }
+    };
+
+    private static string? NullIfBlank(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    // A date input carries a calendar day, not an instant; pin it to UTC midnight
+    // so it survives the DateTimeOffset round-trip without a timezone shift.
+    private static DateTimeOffset? ToUtcDate(DateTime? value) =>
+        value is { } d ? new DateTimeOffset(DateTime.SpecifyKind(d.Date, DateTimeKind.Utc)) : null;
+
+    private RenderFragment EditForm(bool isRow) => __builder =>
+    {
+        <div class="form-grid">
+            <label>
+                @L["GreenhouseView.DisplayName"]
+                <input class="input" @bind="_editName" />
+            </label>
+            @if (isRow)
+            {
+                <label>
+                    @L["GreenhouseView.Crop"]
+                    <select class="select" @bind="_editCropId">
+                        <option value="">@L["GreenhouseView.NoCrop"]</option>
+                        @foreach (var group in _crops.GroupBy(c => c.Category))
+                        {
+                            <optgroup label="@group.Key">
+                                @foreach (var crop in group)
+                                {
+                                    <option value="@crop.Id">@crop.Name</option>
+                                }
+                            </optgroup>
+                        }
+                    </select>
+                </label>
+                <label>
+                    @L["GreenhouseView.Position"]
+                    <input class="input" type="number" min="1" @bind="_editPosition" />
+                </label>
+                <label>
+                    @L["GreenhouseView.Variety"]
+                    <input class="input" @bind="_editVariety" placeholder="@L["GreenhouseView.VarietyPlaceholder"]" />
+                </label>
+                <label>
+                    @L["GreenhouseView.PlantedAt"]
+                    <input class="input" type="date" @bind="_editPlantedAt" @bind:format="yyyy-MM-dd" />
+                </label>
+                <label>
+                    @L["GreenhouseView.PlantCount"]
+                    <input class="input" type="number" min="0" @bind="_editPlantCount" />
+                </label>
+                <label>
+                    @L["GreenhouseView.Stage"]
+                    <select class="select" @bind="_editStage">@StageOptions</select>
+                </label>
+            }
+        </div>
+        @if (isRow)
+        {
+            <div class="photos">
+                <span class="photos-label">@L["GreenhouseView.Photos"]</span>
+                @if (_editImages.Count == 0)
+                {
+                    <p class="muted">@L["GreenhouseView.NoPhotos"]</p>
+                }
+                else
+                {
+                    <div class="photo-grid">
+                        @foreach (var img in _editImages)
+                        {
+                            <figure class="photo">
+                                <img src="@img.ContentPath" alt="@Captured(img)" loading="lazy" />
+                                <figcaption>@Captured(img)</figcaption>
+                                <button class="btn btn--sm btn--ghost" @onclick="() => DeleteImageAsync(img.Id)" disabled="@_uploading">@L["GreenhouseView.PhotoDelete"]</button>
+                            </figure>
+                        }
+                    </div>
+                }
+                <label class="photo-add">
+                    <InputFile OnChange="OnPhotoSelectedAsync" accept="image/*" disabled="@_uploading" />
+                </label>
+                @if (_uploading)
+                {
+                    <span class="muted">@L["GreenhouseView.PhotoUploading"]</span>
+                }
+            </div>
+        }
+        <div class="tile-actions">
+            <button class="btn btn--sm" @onclick="() => SaveEditAsync(isRow)" disabled="@_saving">@L["GreenhouseView.Save"]</button>
+            <button class="btn btn--sm btn--ghost" @onclick="CancelEdit" disabled="@_saving">@L["GreenhouseView.Cancel"]</button>
+        </div>
+    };
+
+    private static string Captured(ImageSummary img) =>
+        img.CapturedAtUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm");
+}

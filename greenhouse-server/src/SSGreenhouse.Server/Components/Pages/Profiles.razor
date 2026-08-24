@@ -1,4 +1,5 @@
 @page "/profile"
+@using System.Text.Json
 @inject GreenhouseApiClient Api
 @inject IStringLocalizer<SharedResource> L
 
@@ -18,7 +19,7 @@
             <select @bind="_crop" @bind:after="LoadAsync" class="select">
                 @foreach (var c in _crops)
                 {
-                    <option value="@c">@c</option>
+                    <option value="@c.Id">@c.Name</option>
                 }
             </select>
         </label>
@@ -66,6 +67,54 @@ else
     </div>
 }
 
+@if (_selectedId is not null && _detail is not null)
+{
+    <section class="card">
+        <h2>@L["Profiles.Targets"]</h2>
+        <div class="target-grid">
+            <div><span class="target-label">@L["Profiles.Ph"]</span><span class="target-value">@BandStr(_detail.NutritionStrategy, "phMin", "phMax")</span></div>
+            <div><span class="target-label">@L["Profiles.Ec"]</span><span class="target-value">@BandStr(_detail.NutritionStrategy, "ecMin", "ecMax", " mS/cm")</span></div>
+            <div><span class="target-label">@L["Profiles.SoilMoisture"]</span><span class="target-value">@BandStr(_detail.IrrigationStrategy, "soilMoistureMin", "soilMoistureMax", " %")</span></div>
+            <div><span class="target-label">@L["Profiles.SoilTemp"]</span><span class="target-value">@BandStr(_detail.IrrigationStrategy, "soilTempMin", "soilTempMax", " °C")</span></div>
+            <div><span class="target-label">@L["Profiles.AirTempDay"]</span><span class="target-value">@BandStr(_detail.EnvironmentalTargets, "airTempMin", "airTempMax", " °C")</span></div>
+            <div><span class="target-label">@L["Profiles.AirTempNight"]</span><span class="target-value">@BandStr(_detail.EnvironmentalTargets, "airTempNightMin", "airTempNightMax", " °C")</span></div>
+            <div><span class="target-label">@L["Profiles.Humidity"]</span><span class="target-value">@BandStr(_detail.EnvironmentalTargets, "humidityMin", "humidityMax", " %")</span></div>
+        </div>
+
+        @if (_stages.Count > 0)
+        {
+            <h3 class="target-sub">@L["Profiles.NpkByStage"]</h3>
+            <div class="table-wrap">
+                <table class="versions">
+                    <thead>
+                        <tr>
+                            <th scope="col">@L["GreenhouseView.Stage"]</th>
+                            <th scope="col">N</th>
+                            <th scope="col">P</th>
+                            <th scope="col">K</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var s in _stages)
+                        {
+                            <tr>
+                                <td>@StageLabel(s.Stage)</td>
+                                <td>@s.N</td>
+                                <td>@s.P</td>
+                                <td>@s.K</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        @if (!string.IsNullOrWhiteSpace(_detail.Notes))
+        {
+            <p class="chart-note">@_detail.Notes</p>
+        }
+    </section>
+}
+
 @if (_selectedId is not null)
 {
     <section class="card">
@@ -107,7 +156,7 @@ else
 }
 
 @code {
-    private static readonly string[] _crops = ["tomato", "lettuce", "basil"];
+    private List<CropSummary> _crops = [];
 
     // Wire values from twin-schema; display names come from the resources.
     private static readonly string[] _goalKeys =
@@ -117,11 +166,22 @@ else
     private string _goal = "";
     private List<ProfileSummary> _profiles = [];
     private List<ProfileSummary> _history = [];
+    private ProfileDetail? _detail;
+    private List<StageRow> _stages = [];
     private string? _selectedId;
     private bool _loading = true;
     private string? _error;
 
-    protected override Task OnInitializedAsync() => LoadAsync();
+    private record StageRow(string Stage, double N, double P, double K);
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Every catalog crop now has a reference profile, so drive the picker from the catalog.
+        var crops = await Api.ListCropsAsync();
+        if (crops is { IsSuccess: true, Data.Count: > 0 })
+            _crops = crops.Data;
+        await LoadAsync();
+    }
 
     private async Task LoadAsync()
     {
@@ -146,11 +206,51 @@ else
     {
         _selectedId = id;
         _history = [];
-        var response = await Api.GetProfileHistoryAsync(id);
-        if (response.IsSuccess && response.Data is not null)
-            _history = response.Data.OrderByDescending(p => p.Version).ToList();
+        _detail = null;
+        _stages = [];
+
+        var history = await Api.GetProfileHistoryAsync(id);
+        if (history.IsSuccess && history.Data is not null)
+            _history = history.Data.OrderByDescending(p => p.Version).ToList();
         else
-            _error = response.ErrorMessage;
+            _error = history.ErrorMessage;
+
+        var detail = await Api.GetProfileDetailAsync(id);
+        if (detail is { IsSuccess: true, Data: not null })
+        {
+            _detail = detail.Data;
+            _stages = ParseStages(_detail.GrowthStages);
+        }
+    }
+
+    private static List<StageRow> ParseStages(JsonElement stages)
+    {
+        var rows = new List<StageRow>();
+        if (stages.ValueKind != JsonValueKind.Array)
+            return rows;
+        foreach (var s in stages.EnumerateArray())
+        {
+            var stage = s.TryGetProperty("stage", out var st) && st.ValueKind == JsonValueKind.String ? st.GetString()! : "";
+            rows.Add(new StageRow(stage, Num(s, "n") ?? 0, Num(s, "p") ?? 0, Num(s, "k") ?? 0));
+        }
+        return rows;
+    }
+
+    private static double? Num(JsonElement e, string name) =>
+        e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v)
+        && v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out var d) ? d : null;
+
+    private static string BandStr(JsonElement e, string minKey, string maxKey, string unit = "")
+    {
+        var lo = Num(e, minKey);
+        var hi = Num(e, maxKey);
+        return lo is null || hi is null ? "—" : $"{lo.Value:0.#}–{hi.Value:0.#}{unit}";
+    }
+
+    private string StageLabel(string stage)
+    {
+        var r = L[$"Stage.{stage}"];
+        return r.ResourceNotFound ? stage : r.Value;
     }
 
     private string EmptyMessage =>

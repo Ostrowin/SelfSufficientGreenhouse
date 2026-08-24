@@ -309,3 +309,40 @@ endpoint, real hardware feeding learning data, uncontrolled devices on the
 network): `web-dashboard-plan.md` §13.
 
 Status: Accepted
+
+---
+
+## DEC-008
+
+**RS485 / Modbus RTU is the project's standard sensor bus.** New environmental
+sensors default to RS485 / Modbus RTU unless there is a concrete reason not to.
+
+- Generalizes DEC-005 (which chose an RS485 soil probe) from a one-off into the
+  default. First application beyond soil: a **RS485 air temperature + humidity
+  sensor** (IP67), the Phase-2 climate input — bought to sit on the *same* bus as
+  the soil probe rather than on a separate I2C bus (DHT22/SHT31 was the earlier
+  Phase-2 assumption; superseded here).
+- Why this is the standard, not just a repeat choice:
+  1. **One bus, many devices.** RS485 is multi-drop — every sensor shares one
+     USB-RS485 adapter / MAX485 HAT on the Pi's UART, each on its own slave
+     address. No new hardware seam or GPIO pins per sensor.
+  2. **One driver seam.** `ModbusSoilSensor` (`greenhouse/devices/sensor.py`) is
+     already hardware-free: a `reader` callable → `{metric: value}`, then scaling
+     and `quality` tagging. A new sensor is the same class with a different
+     register map + slave address; the real `reader` (`minimalmodbus`) is shared.
+  3. **The stdlib-only cost is already paid.** DEC-005 deliberately accepted
+     `pyserial` + `minimalmodbus`; standardizing on RS485 adds no new dependency.
+- Consequences / guardrails:
+  - Each device needs a **distinct, configurable slave address** and its register
+    map recorded in `config.json` (see ToDo Faza 1).
+  - I2C / GPIO sensors are not forbidden — they are the exception, taken only when
+    no suitable RS485 part exists, and must be justified against this decision.
+  - The multi-metric `reading` schema (DEC-005 consequence #2) already covers
+    multiple sensors; no schema change needed to add devices on the bus.
+
+Rationale: a single wiring standard keeps the Device Gateway simple, testable, and
+cheap to extend — adding a sensor becomes "new address + register map + config",
+not "new interface." Consistent with `architecture.md`'s Device Gateway boundary
+and the AI Contributor Guidelines (simplicity, build only what adds value).
+
+Status: Accepted

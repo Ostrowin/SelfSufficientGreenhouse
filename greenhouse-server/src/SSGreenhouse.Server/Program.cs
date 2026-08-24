@@ -32,6 +32,20 @@ builder.Services.AddScoped<SensorRegistryService>();
 builder.Services.AddScoped<SafetyGuardianService>();
 builder.Services.AddScoped<TimeSeriesQueryService>();
 builder.Services.AddScoped<TelemetryIngestService>();
+builder.Services.AddScoped<YieldInsightService>();
+
+// Photo storage lives on the local filesystem (offline-friendly). Singleton: it holds
+// only the resolved media-root path and is stateless per request.
+builder.Services.AddSingleton<MediaStorageService>();
+
+// Outdoor weather (Open-Meteo). Singleton so its cache survives across requests; it
+// pulls short-lived HttpClients from the factory rather than holding one.
+builder.Services.AddHttpClient("open-meteo", c =>
+{
+    c.BaseAddress = new Uri("https://api.open-meteo.com");
+    c.Timeout = TimeSpan.FromSeconds(5);
+});
+builder.Services.AddSingleton<WeatherService>();
 
 // MQTT ingest: second adapter over the same TelemetryIngestService path.
 // No-op unless Mqtt:Enabled=true (needs a broker, e.g. local Mosquitto).
@@ -106,12 +120,15 @@ app.UseExceptionHandler(errorApp =>
     });
 });
 
-// Skeleton: create the schema on first run. Swap for EF Core migrations before
-// this ever runs against a database you care about keeping.
+// Apply EF Core migrations on startup — the schema (and the crop-catalog seed) is
+// created or upgraded in place. Adding a table/column no longer wipes the database.
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<TwinDbContext>();
-    db.Database.EnsureCreated();
+    db.Database.Migrate();
+
+    // Reference crop profiles (Tier-1 prior) ship in every environment — idempotent.
+    await ReferenceProfileSeeder.SeedAsync(db);
 
     // Seed test data in Development
     if (app.Environment.IsDevelopment())
@@ -135,11 +152,12 @@ if (app.Environment.IsDevelopment())
                 <title>SSGreenhouse API</title>
                 <meta charset="utf-8"/>
                 <meta name="viewport" content="width=device-width, initial-scale=1">
-                <link href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@4/swagger-ui.css" rel="stylesheet">
+                <link href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui.css" rel="stylesheet">
             </head>
             <body>
                 <div id="swagger-ui"></div>
-                <script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@4/swagger-ui-bundle.js"></script>
+                <!-- v5+ supports OpenAPI 3.1, which .NET 10's built-in generator emits (3.1.1). -->
+                <script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui-bundle.js"></script>
                 <script>
                     const ui = SwaggerUIBundle({
                         url: '/openapi/v1.json',
@@ -189,6 +207,12 @@ app.MapSensorEndpoints();
 app.MapHealthEndpoints();
 app.MapCultivationEndpoints();
 app.MapGreenhouseEndpoints();
+app.MapCropEndpoints();
+app.MapHarvestEndpoints();
+app.MapObservationEndpoints();
+app.MapImageEndpoints();
+app.MapWeatherEndpoints();
+app.MapInsightEndpoints();
 app.MapSafetyEndpoints();
 
 // Blazor dashboard (static assets + interactive Server components). Owns "/".

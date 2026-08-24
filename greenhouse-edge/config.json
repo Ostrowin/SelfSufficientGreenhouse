@@ -26,12 +26,23 @@
     "no_rise_min_delta": 1.0,
     "valve_flow_lpm": 0.1
   },
+  "rs485": {
+    "port": "/dev/serial0",
+    "baudrate": 4800,
+    "soil": { "address": 1 },
+    "air":  { "address": 3 },
+    "sensors": [
+      { "kind": "soil", "address": 1,  "cultivation_id": "row-1" },
+      { "kind": "soil", "address": 2,  "cultivation_id": "row-2" },
+      { "kind": "air",  "address": 16, "cultivation_id": "greenhouse-1" }
+    ]
+  },
   "climate": {
     "air": { "temperature": 22.0, "humidity": 60.0 },
     "fan_rule": { "temp_on": 30.0, "temp_off": 26.0, "humidity_on": 85.0, "humidity_off": 75.0 }
   },
   "server": {
-    "url": "http://localhost:5080/api/telemetry/events",
+    "url": "http://localhost:5192/api/telemetry/events",
     "batch_size": 200,
     "publish_interval_seconds": 2.0,
     "mqtt": { "host": "localhost", "port": 1883, "topic": "greenhouse/events" }

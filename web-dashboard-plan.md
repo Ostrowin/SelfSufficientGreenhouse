@@ -114,7 +114,7 @@ Klucz złożony: (`Id`, `Version`). Strategie trzymane jako JSON.
 | `SensorId` | string | klucz, np. `moisture-zone-3` |
 | `Name` | string | np. „Main Climate Temp Probe" |
 | `SensorType` | string | `temperature` \| `humidity` \| `moisture` \| `ph` \| `ec` \| `light_intensity` \| `co2` \| `flow_rate` |
-| `Model` | string? | np. `DHT22` |
+| `Model` | string? | np. `XY-MD02` (RS485, DEC-008) |
 | `MinRange` / `MaxRange` | double | zakres poprawnych odczytów |
 | `Unit` | string? | `°C`, `%RH`, `µS/cm`… |
 | `LocationCultivationId` | string? | przypisanie do uprawy |

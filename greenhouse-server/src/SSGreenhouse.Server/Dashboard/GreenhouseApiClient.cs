@@ -1,3 +1,4 @@
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Extensions.Localization;
@@ -23,6 +24,114 @@ public sealed class GreenhouseApiClient(
     /// <summary>System-wide health/status card source (plan §W0–W1).</summary>
     public Task<ApiResponse<SystemHealth>> GetSystemHealthAsync(CancellationToken ct = default) =>
         GetAsync<SystemHealth>("/api/health/status", ct);
+
+    /// <summary>Outdoor weather (Open-Meteo); Available=false when disabled or offline.</summary>
+    public Task<ApiResponse<WeatherSnapshot>> GetWeatherAsync(CancellationToken ct = default) =>
+        GetAsync<WeatherSnapshot>("/api/weather", ct);
+
+    /// <summary>All greenhouses — the landing screen (DEC-006).</summary>
+    public Task<ApiResponse<List<GreenhouseSummary>>> ListGreenhousesAsync(CancellationToken ct = default) =>
+        GetAsync<List<GreenhouseSummary>>("/api/greenhouses", ct);
+
+    /// <summary>One greenhouse with its rows, ordered by row position (DEC-006).</summary>
+    public Task<ApiResponse<GreenhouseDetail>> GetGreenhouseAsync(string id, CancellationToken ct = default) =>
+        GetAsync<GreenhouseDetail>($"/api/greenhouses/{Uri.EscapeDataString(id)}", ct);
+
+    /// <summary>Register a new, user-named greenhouse.</summary>
+    public Task<ApiResponse<GreenhouseSummary>> CreateGreenhouseAsync(CreateGreenhouseRequest request, CancellationToken ct = default) =>
+        PostAsync<CreateGreenhouseRequest, GreenhouseSummary>("/api/greenhouses", request, ct);
+
+    /// <summary>Delete a greenhouse (its rows/climate are unassigned server-side, not deleted).</summary>
+    public Task<ApiResponse<bool>> DeleteGreenhouseAsync(string id, CancellationToken ct = default) =>
+        DeleteAsync($"/api/greenhouses/{Uri.EscapeDataString(id)}", ct);
+
+    /// <summary>All cultivations (declared + event-derived) — used to find ones not yet placed in a greenhouse.</summary>
+    public Task<ApiResponse<List<CultivationListItem>>> ListCultivationsAsync(CancellationToken ct = default) =>
+        GetAsync<List<CultivationListItem>>("/api/cultivations", ct);
+
+    /// <summary>Register/attach cultivation metadata — places a row (or climate) in a greenhouse with a crop.</summary>
+    public Task<ApiResponse<CultivationListItem>> CreateCultivationAsync(CreateCultivationRequest request, CancellationToken ct = default) =>
+        PostAsync<CreateCultivationRequest, CultivationListItem>("/api/cultivations", request, ct);
+
+    /// <summary>Edit a cultivation's placement (name/crop/greenhouse/row). GreenhouseId null unassigns it.</summary>
+    public Task<ApiResponse<CultivationListItem>> UpdateCultivationAsync(string id, UpdateCultivationRequest request, CancellationToken ct = default) =>
+        PutAsync<UpdateCultivationRequest, CultivationListItem>($"/api/cultivations/{Uri.EscapeDataString(id)}", request, ct);
+
+    /// <summary>The crop catalog — the source for the crop picker.</summary>
+    public Task<ApiResponse<List<CropSummary>>> ListCropsAsync(CancellationToken ct = default) =>
+        GetAsync<List<CropSummary>>("/api/crops", ct);
+
+    /// <summary>Yield analysis for a crop: conditions→yield across its harvested cultivations (Phase-4).</summary>
+    public Task<ApiResponse<YieldInsight>> GetYieldInsightAsync(string crop, CancellationToken ct = default) =>
+        GetAsync<YieldInsight>($"/api/insights/yield/{Uri.EscapeDataString(crop)}", ct);
+
+    /// <summary>A cultivation's logged harvests, newest first.</summary>
+    public Task<ApiResponse<List<HarvestSummary>>> ListHarvestsAsync(string cultivationId, CancellationToken ct = default) =>
+        GetAsync<List<HarvestSummary>>($"/api/cultivations/{Uri.EscapeDataString(cultivationId)}/harvests", ct);
+
+    /// <summary>Log a harvest for a cultivation.</summary>
+    public Task<ApiResponse<HarvestSummary>> CreateHarvestAsync(string cultivationId, CreateHarvestRequest request, CancellationToken ct = default) =>
+        PostAsync<CreateHarvestRequest, HarvestSummary>($"/api/cultivations/{Uri.EscapeDataString(cultivationId)}/harvests", request, ct);
+
+    /// <summary>Delete a logged harvest.</summary>
+    public Task<ApiResponse<bool>> DeleteHarvestAsync(int harvestId, CancellationToken ct = default) =>
+        DeleteAsync($"/api/harvests/{harvestId}", ct);
+
+    /// <summary>A cultivation's observations/interventions (grow diary), newest first.</summary>
+    public Task<ApiResponse<List<ObservationSummary>>> ListObservationsAsync(string cultivationId, CancellationToken ct = default) =>
+        GetAsync<List<ObservationSummary>>($"/api/cultivations/{Uri.EscapeDataString(cultivationId)}/observations", ct);
+
+    /// <summary>Record an observation/intervention for a cultivation.</summary>
+    public Task<ApiResponse<ObservationSummary>> CreateObservationAsync(string cultivationId, CreateObservationRequest request, CancellationToken ct = default) =>
+        PostAsync<CreateObservationRequest, ObservationSummary>($"/api/cultivations/{Uri.EscapeDataString(cultivationId)}/observations", request, ct);
+
+    /// <summary>Delete a logged observation.</summary>
+    public Task<ApiResponse<bool>> DeleteObservationAsync(int observationId, CancellationToken ct = default) =>
+        DeleteAsync($"/api/observations/{observationId}", ct);
+
+    /// <summary>A cultivation's photos (newest first).</summary>
+    public Task<ApiResponse<List<ImageSummary>>> ListImagesAsync(string cultivationId, CancellationToken ct = default) =>
+        GetAsync<List<ImageSummary>>($"/api/cultivations/{Uri.EscapeDataString(cultivationId)}/images", ct);
+
+    /// <summary>Upload one photo (multipart). The bytes must be a buffered, readable stream.</summary>
+    public async Task<ApiResponse<ImageSummary>> UploadImageAsync(
+        string cultivationId, Stream content, string fileName, string contentType, CancellationToken ct = default)
+    {
+        var path = $"/api/cultivations/{Uri.EscapeDataString(cultivationId)}/images";
+        try
+        {
+            using var form = new MultipartFormDataContent();
+            using var fileContent = new StreamContent(content);
+            fileContent.Headers.ContentType = new MediaTypeHeaderValue(contentType);
+            form.Add(fileContent, "file", fileName);
+
+            using var response = await http.PostAsync(path, form, ct);
+            if (response.IsSuccessStatusCode)
+            {
+                var data = await response.Content.ReadFromJsonAsync<ImageSummary>(cancellationToken: ct);
+                return data is null
+                    ? ApiResponse<ImageSummary>.Fail(localizer["Api.EmptyResponse"], (int)response.StatusCode)
+                    : ApiResponse<ImageSummary>.Ok(data);
+            }
+
+            var message = await TryReadErrorMessageAsync(response, ct);
+            return ApiResponse<ImageSummary>.Fail(message, (int)response.StatusCode);
+        }
+        catch (HttpRequestException ex)
+        {
+            logger.LogWarning(ex, "Dashboard API unreachable for image upload {Path}", path);
+            return ApiResponse<ImageSummary>.NoConnection(localizer["Conn.NoServerConnection"]);
+        }
+        catch (TaskCanceledException) when (!ct.IsCancellationRequested)
+        {
+            logger.LogWarning("Dashboard API timed out for image upload {Path}", path);
+            return ApiResponse<ImageSummary>.NoConnection(localizer["Conn.Timeout"]);
+        }
+    }
+
+    /// <summary>Delete a photo (its file is removed server-side too).</summary>
+    public Task<ApiResponse<bool>> DeleteImageAsync(int imageId, CancellationToken ct = default) =>
+        DeleteAsync($"/api/images/{imageId}", ct);
 
     /// <summary>At-a-glance state of a single cultivation (plan §W1).</summary>
     public Task<ApiResponse<CultivationSummary>> GetCultivationSummaryAsync(string cultivationId, CancellationToken ct = default) =>
@@ -58,6 +167,10 @@ public sealed class GreenhouseApiClient(
     /// <summary>All historical versions of a profile, for the version history view (plan §W3).</summary>
     public Task<ApiResponse<List<ProfileSummary>>> GetProfileHistoryAsync(string id, CancellationToken ct = default) =>
         GetAsync<List<ProfileSummary>>($"/api/profiles/{Uri.EscapeDataString(id)}/versions", ct);
+
+    /// <summary>The active profile with its parsed target bands (pH, EC, moisture, temp, NPK).</summary>
+    public Task<ApiResponse<ProfileDetail>> GetProfileDetailAsync(string id, CancellationToken ct = default) =>
+        GetAsync<ProfileDetail>($"/api/profiles/{Uri.EscapeDataString(id)}/detail", ct);
 
     /// <summary>All sensors deployed in a cultivation (plan §W4).</summary>
     public Task<ApiResponse<List<SensorSummary>>> ListSensorsByCultivationAsync(string cultivationId, CancellationToken ct = default) =>
@@ -119,6 +232,97 @@ public sealed class GreenhouseApiClient(
             // unhandled exception — that 500s the co-hosted dashboard during prerender.
             logger.LogError(ex, "Dashboard API returned an unreadable body for {Path}", path);
             return ApiResponse<T>.Fail(localizer["Api.UnreadableResponse"]);
+        }
+    }
+
+    private async Task<ApiResponse<TResp>> PostAsync<TReq, TResp>(string path, TReq body, CancellationToken ct)
+    {
+        try
+        {
+            using var response = await http.PostAsJsonAsync(path, body, ct);
+
+            if (response.IsSuccessStatusCode)
+            {
+                var data = await response.Content.ReadFromJsonAsync<TResp>(cancellationToken: ct);
+                return data is null
+                    ? ApiResponse<TResp>.Fail(localizer["Api.EmptyResponse"], (int)response.StatusCode)
+                    : ApiResponse<TResp>.Ok(data);
+            }
+
+            var message = await TryReadErrorMessageAsync(response, ct);
+            return ApiResponse<TResp>.Fail(message, (int)response.StatusCode);
+        }
+        catch (HttpRequestException ex)
+        {
+            logger.LogWarning(ex, "Dashboard API unreachable for POST {Path}", path);
+            return ApiResponse<TResp>.NoConnection(localizer["Conn.NoServerConnection"]);
+        }
+        catch (TaskCanceledException) when (!ct.IsCancellationRequested)
+        {
+            logger.LogWarning("Dashboard API timed out for POST {Path}", path);
+            return ApiResponse<TResp>.NoConnection(localizer["Conn.Timeout"]);
+        }
+        catch (Exception ex) when (ex is JsonException or NotSupportedException)
+        {
+            logger.LogError(ex, "Dashboard API returned an unreadable body for POST {Path}", path);
+            return ApiResponse<TResp>.Fail(localizer["Api.UnreadableResponse"]);
+        }
+    }
+
+    private async Task<ApiResponse<TResp>> PutAsync<TReq, TResp>(string path, TReq body, CancellationToken ct)
+    {
+        try
+        {
+            using var response = await http.PutAsJsonAsync(path, body, ct);
+
+            if (response.IsSuccessStatusCode)
+            {
+                var data = await response.Content.ReadFromJsonAsync<TResp>(cancellationToken: ct);
+                return data is null
+                    ? ApiResponse<TResp>.Fail(localizer["Api.EmptyResponse"], (int)response.StatusCode)
+                    : ApiResponse<TResp>.Ok(data);
+            }
+
+            var message = await TryReadErrorMessageAsync(response, ct);
+            return ApiResponse<TResp>.Fail(message, (int)response.StatusCode);
+        }
+        catch (HttpRequestException ex)
+        {
+            logger.LogWarning(ex, "Dashboard API unreachable for PUT {Path}", path);
+            return ApiResponse<TResp>.NoConnection(localizer["Conn.NoServerConnection"]);
+        }
+        catch (TaskCanceledException) when (!ct.IsCancellationRequested)
+        {
+            logger.LogWarning("Dashboard API timed out for PUT {Path}", path);
+            return ApiResponse<TResp>.NoConnection(localizer["Conn.Timeout"]);
+        }
+        catch (Exception ex) when (ex is JsonException or NotSupportedException)
+        {
+            logger.LogError(ex, "Dashboard API returned an unreadable body for PUT {Path}", path);
+            return ApiResponse<TResp>.Fail(localizer["Api.UnreadableResponse"]);
+        }
+    }
+
+    private async Task<ApiResponse<bool>> DeleteAsync(string path, CancellationToken ct)
+    {
+        try
+        {
+            using var response = await http.DeleteAsync(path, ct);
+            if (response.IsSuccessStatusCode)
+                return ApiResponse<bool>.Ok(true);
+
+            var message = await TryReadErrorMessageAsync(response, ct);
+            return ApiResponse<bool>.Fail(message, (int)response.StatusCode);
+        }
+        catch (HttpRequestException ex)
+        {
+            logger.LogWarning(ex, "Dashboard API unreachable for DELETE {Path}", path);
+            return ApiResponse<bool>.NoConnection(localizer["Conn.NoServerConnection"]);
+        }
+        catch (TaskCanceledException) when (!ct.IsCancellationRequested)
+        {
+            logger.LogWarning("Dashboard API timed out for DELETE {Path}", path);
+            return ApiResponse<bool>.NoConnection(localizer["Conn.Timeout"]);
         }
     }
 

@@ -78,6 +78,22 @@ public static class GreenhouseEndpoints
             return Results.Ok(detail);
         })
         .WithName("GetGreenhouse");
+
+        // Delete a greenhouse; detach its rows/climate first so no cultivation
+        // points at a gone greenhouse (the cultivations + their history stay).
+        group.MapDelete("/{id}", async (string id, TwinDbContext db) =>
+        {
+            var greenhouse = await db.Greenhouses.FindAsync(id);
+            if (greenhouse is null)
+                return ApiResults.NotFound("GREENHOUSE_NOT_FOUND", $"No greenhouse '{id}'");
+
+            var rows = await db.Cultivations.Where(c => c.GreenhouseId == id).ToListAsync();
+            foreach (var c in rows) { c.GreenhouseId = null; c.RowIndex = null; }
+            db.Greenhouses.Remove(greenhouse);
+            await db.SaveChangesAsync();
+            return Results.NoContent();
+        })
+        .WithName("DeleteGreenhouse");
     }
 }
 

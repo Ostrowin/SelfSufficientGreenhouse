@@ -128,7 +128,8 @@ Komponenty w nagłówkach `###` odpowiadają podsystemom z `architecture.md`.
 - [x] Rozszerz seam `Sensor`/schemat na wiele metryk z jednego źródła (`read()` zwraca listę `Reading`; pętla wybiera `soil_moisture`) — patrz kontrakt schematu w Fazie 0
 - [ ] Kalibracja: sprawdź odczyty wobec znanej referencji (mokra/sucha gleba, roztwory pH/EC), zapisz ewentualne offsety w `config`
 - [ ] Napisz `GpioValve`/`GpioPump` (sterowanie przekaźnikiem/MOSFET GPIO) implementujący `Actuator`
-- [~] Oznacz jakość odczytu (`ok`/`stale`/`fault`) — `ModbusSoilSensor` taguje `fault` przy błędzie odczytu/braku metryki; zostaje `stale` po wieku próbki i sanity-check zakresu
+- [x] Oznacz jakość odczytu (`ok`/`stale`/`fault`) — zrobione 2026-07-12 w `ModbusSensor`: `stale` = urządzenie milczy, ale mamy świeże dobre wartości (maks. N odczytów; jedna czkawka CRC ≠ alarm), potem `fault`; sanity-check zakresu fizycznego (`valid_range` → `fault`, wartość zapisana ale niezaufana); offset kalibracyjny w `MetricSpec`; testy `test_sensor.py`
+- [x] **Symulowana magistrala RS485** (`sim/modbus_bus.py`) — zrobione 2026-07-12: sonda glebowa **i czujnik powietrza** (decyzja: powietrze też po RS485, np. XY-MD02 — jedna magistrala zamiast DHT22/I2C) czytane przez produkcyjny sterownik `ModbusSensor` (uogólniony z `ModbusSoilSensor`) na fake'owej magistrali; scenariusz `--scenario probe-timeout` (stale→fault→stan bezpieczny→powrót, zweryfikowany e2e); szkielet `MinimalModbusReader` (lazy minimalmodbus) — bring-up = port+adresy w `config.json` + potwierdzenie rejestrów z datasheetu
 - [ ] Warstwa konfiguracji: port/prędkość szeregowa, adres Modbus, mapa rejestrów, piny GPIO aktuatorów w jednym pliku (`config.json`)
 - [x] Walidacja `config.json` przy starcie — zrobione 2026-07-12: `run.py` sprawdza wymagane klucze (lista `REQUIRED_CONFIG`) i kończy czytelnym komunikatem; `rule_from_config` waliduje kształt progów (testy w `test_rule.py`)
 - [ ] `run.py`: nie kasować `twin.db` na starcie poza trybem symulacji (dziś kasuje zawsze — na realnym Pi to utrata całej historii)
@@ -210,7 +211,7 @@ Komponenty w nagłówkach `###` odpowiadają podsystemom z `architecture.md`.
 ### Sensor Network Layer — rozbudowa czujników
 > Uwaga: temperatura/pH/EC/NPK gleby przychodzą już z czujnika RS485 w Fazie 1
 > (DEC-005). Tu zostaje głównie **środowisko powietrza** i wykrywanie awarii.
-- [ ] Dodaj czujnik temperatury/wilgotności powietrza (np. DHT22 / SHT31 przez I2C)
+- [~] Czujnik temperatury/wilgotności powietrza **po RS485/Modbus** (np. XY-MD02; decyzja 2026-07-12: wszystkie czujniki na jednej magistrali zamiast DHT22/I2C) — sterownik + mock + specyfikacja metryk gotowe (`ModbusSensor` + `SimModbusBus`), czeka sprzęt
 - [ ] (Opcjonalnie) czujnik CO₂ i natężenia światła
 - [ ] Wykorzystaj glebowe pH/EC/NPK (z Fazy 1) jako wejście dla Nutrient Management — wcześniej niż zakładała roadmapa
 - [ ] Wykrywanie dryfu/awarii czujnika: sanity-check zakresu, wiek próbki, flaga jakości

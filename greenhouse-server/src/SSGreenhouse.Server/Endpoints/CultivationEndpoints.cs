@@ -46,6 +46,7 @@ public static class CultivationEndpoints
             ValidationHelpers.AddLength(errors, nameof(request.Id), request.Id, maxLength: 128);
             ValidationHelpers.AddRequired(errors, nameof(request.Name), request.Name);
             ValidationHelpers.AddRequired(errors, nameof(request.Crop), request.Crop);
+            ValidateLifecycle(errors, request.Variety, request.PlantCount, request.Stage);
             if (errors.Count > 0)
                 return ApiResults.Validation(errors);
 
@@ -59,8 +60,13 @@ public static class CultivationEndpoints
                 Id = request.Id,
                 Name = request.Name,
                 Crop = request.Crop,
+                CropId = request.CropId,
                 GreenhouseId = request.GreenhouseId,
                 RowIndex = request.RowIndex,
+                Variety = NullIfBlank(request.Variety),
+                PlantedAtUtc = request.PlantedAtUtc,
+                PlantCount = request.PlantCount,
+                Stage = NullIfBlank(request.Stage),
             };
             db.Cultivations.Add(cultivation);
             await db.SaveChangesAsync();
@@ -107,6 +113,40 @@ public static class CultivationEndpoints
             return Results.Ok(CultivationListItem.From(id, cultivation, count));
         })
         .WithName("PinCultivationProfile");
+
+        // Edit a row/climate's placement: name, crop, greenhouse, row position.
+        // GreenhouseId = null unassigns it (drops it from a greenhouse's rows).
+        group.MapPut("/{id}", async (string id, UpdateCultivationRequest request, TwinDbContext db) =>
+        {
+            var errors = new Dictionary<string, string[]>();
+            ValidationHelpers.AddRequired(errors, nameof(request.Name), request.Name);
+            ValidationHelpers.AddRequired(errors, nameof(request.Crop), request.Crop);
+            ValidateLifecycle(errors, request.Variety, request.PlantCount, request.Stage);
+            if (errors.Count > 0)
+                return ApiResults.Validation(errors);
+
+            var cultivation = await db.Cultivations.FindAsync(id);
+            if (cultivation is null)
+                return ApiResults.NotFound("CULTIVATION_NOT_FOUND",
+                    $"Cultivation '{id}' is not registered — POST /api/cultivations first");
+            if (request.GreenhouseId is not null && await db.Greenhouses.FindAsync(request.GreenhouseId) is null)
+                return ApiResults.NotFound("GREENHOUSE_NOT_FOUND", $"Greenhouse '{request.GreenhouseId}' does not exist");
+
+            cultivation.Name = request.Name;
+            cultivation.Crop = request.Crop;
+            cultivation.CropId = request.CropId;
+            cultivation.GreenhouseId = request.GreenhouseId;
+            cultivation.RowIndex = request.RowIndex;
+            cultivation.Variety = NullIfBlank(request.Variety);
+            cultivation.PlantedAtUtc = request.PlantedAtUtc;
+            cultivation.PlantCount = request.PlantCount;
+            cultivation.Stage = NullIfBlank(request.Stage);
+            await db.SaveChangesAsync();
+
+            var count = await db.Events.CountAsync(e => e.CultivationId == id);
+            return Results.Ok(CultivationListItem.From(id, cultivation, count));
+        })
+        .WithName("UpdateCultivation");
 
         // Aggregated time series for one metric — the chart source (plan §7.2).
         group.MapGet("/{id}/series", async (
@@ -237,6 +277,22 @@ public static class CultivationEndpoints
         .WithName("GetCultivationSummary");
     }
 
+    /// <summary>Lifecycle-field rules shared by create and update: variety length,
+    /// non-negative plant count, and a stage drawn from the canonical set.</summary>
+    private static void ValidateLifecycle(
+        Dictionary<string, string[]> errors, string? variety, int? plantCount, string? stage)
+    {
+        ValidationHelpers.AddLength(errors, nameof(Cultivation.Variety), variety, minLength: 0, maxLength: 128);
+        if (plantCount is < 0)
+            errors[nameof(Cultivation.PlantCount)] = ["PlantCount must be zero or greater"];
+        if (!string.IsNullOrWhiteSpace(stage) && !CultivationStages.IsValid(stage))
+            errors[nameof(Cultivation.Stage)] =
+                [$"Stage must be one of: {string.Join(", ", CultivationStages.All)}"];
+    }
+
+    private static string? NullIfBlank(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
     private static DateTimeOffset? ParseTimestamp(string? value, Dictionary<string, string[]> errors, string field)
     {
         if (string.IsNullOrWhiteSpace(value))
@@ -254,6 +310,11 @@ public record CultivationListItem(
     string CultivationId,
     string? Name,
     string? Crop,
+    string? CropId,
+    string? Variety,
+    DateTimeOffset? PlantedAtUtc,
+    int? PlantCount,
+    string? Stage,
     string? GreenhouseId,
     int? RowIndex,
     string? PinnedProfileId,
@@ -261,11 +322,18 @@ public record CultivationListItem(
     int TotalEvents)
 {
     public static CultivationListItem From(string id, Cultivation? meta, int totalEvents) => new(
-        id, meta?.Name, meta?.Crop, meta?.GreenhouseId, meta?.RowIndex,
+        id, meta?.Name, meta?.Crop, meta?.CropId,
+        meta?.Variety, meta?.PlantedAtUtc, meta?.PlantCount, meta?.Stage,
+        meta?.GreenhouseId, meta?.RowIndex,
         meta?.PinnedProfileId, meta?.PinnedProfileVersion, totalEvents);
 }
 
 public record CreateCultivationRequest(
-    string Id, string Name, string Crop, string? GreenhouseId = null, int? RowIndex = null);
+    string Id, string Name, string Crop, string? GreenhouseId = null, int? RowIndex = null, string? CropId = null,
+    string? Variety = null, DateTimeOffset? PlantedAtUtc = null, int? PlantCount = null, string? Stage = null);
+
+public record UpdateCultivationRequest(
+    string Name, string Crop, string? GreenhouseId = null, int? RowIndex = null, string? CropId = null,
+    string? Variety = null, DateTimeOffset? PlantedAtUtc = null, int? PlantCount = null, string? Stage = null);
 
 public record PinProfileRequest(string ProfileId, int? Version = null);

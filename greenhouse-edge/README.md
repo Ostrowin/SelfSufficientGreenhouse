@@ -18,10 +18,18 @@ when the hardware does. Everything below runs today without it.
 ## Run it
 
 ```bash
-python run.py                        # normal 7-day simulated cultivation
-python run.py --scenario stuck-valve # inject a stuck valve on day 3
-python report.py --db twin.db        # per-day summary from the Digital Twin
+python run.py                          # normal 7-day simulated cultivation
+python run.py --scenario stuck-valve   # inject a stuck valve on day 3
+python run.py --scenario probe-timeout # soil probe goes silent for 2 h on day 2
+python run.py --resume                 # keep twin.db, restore Guardian state (safe boot)
+python report.py --db twin.db          # per-day summary from the Digital Twin
 ```
+
+Both probes (7-in-1 soil, XY-MD02-style air) are read through the production
+`ModbusSensor` driver over a **simulated RS485 bus** (`sim/modbus_bus.py`) —
+scaling, calibration offsets and quality tagging (`ok`/`stale`/`fault`) are
+proven before any hardware exists. Hardware bring-up swaps only the reader
+(`devices/modbus_reader.py`: port + slave addresses in `config.json`).
 
 Each run writes an append-only event log to `twin.db` (SQLite) and prints a
 summary. The `stuck-valve` scenario demonstrates the Safety Guardian catching a
@@ -72,17 +80,24 @@ config.json              tunables: thresholds, safety limits, tick length, serve
 run.py                   entrypoint — wires everything, runs the sim, optional --publish
 report.py                reads the Twin and prints a summary
 greenhouse/
-  devices/   sensor.py   Sensor interface + SimMoistureSensor + ModbusSoilSensor (Device Gateway, read)
-             actuator.py Actuator interface + SimValve          (Device Gateway, write)
-  sim/       soil_model.py   fake moisture physics (the test world)
-  control/   rule.py     threshold-hysteresis irrigation policy
-             safety.py   Safety Guardian — independent interlocks
-             loop.py     one tick: read → decide → safety → act → log
-  twin/      events.py   Digital Twin event schema
-             event_log.py  append-only SQLite store + publish watermark (outbox)
-  sync/      transport.py  Transport interface + RestTransport
-             publisher.py  TwinPublisher — outbox shipping to the server
-tests/       test_safety.py · test_publisher.py · test_sensor.py
+  devices/   sensor.py         Sensor interface, ModbusSensor (generic RS485 driver,
+                               quality ok/stale/fault), metric maps for soil + air probes
+             modbus_reader.py  MinimalModbusReader — the real serial reader (lazy import)
+             actuator.py       Actuator interface + SimValve + SimFan
+  sim/       soil_model.py     fake moisture physics (the test world)
+             air_model.py      fake air physics (sun, night, fan, evaporation)
+             modbus_bus.py     SimModbusBus — fake RS485 wire + probe register maps
+  control/   rule.py           threshold-hysteresis irrigation (+ day/night sets)
+             climate.py        FanRule — fan hysteresis (cooling + drying)
+             arbiter.py        Arbiter — cross-domain conflict referee
+             safety.py         Safety Guardian — interlocks, snapshot/restore
+             loop.py           one tick: read → decide → arbiter → safety → act → log
+  twin/      events.py         Digital Twin event schema
+             event_log.py      append-only SQLite store + watermark + kv_state
+  sync/      transport.py      Transport interface + RestTransport + MqttTransport
+             publisher.py      TwinPublisher + BackgroundPublisher (own thread)
+tests/       safety · publisher · sensor · modbus_bus · loop · rule · arbiter ·
+             transport · contract (golden schema file, pinned on both sides)
 ```
 
 ## What this is NOT yet (deferred by design)

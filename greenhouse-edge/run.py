@@ -31,8 +31,9 @@ from greenhouse.control.loop import ControlLoop
 from greenhouse.control.rule import rule_from_config
 from greenhouse.control.safety import SafetyGuardian
 from greenhouse.devices.actuator import SimFan, SimValve
-from greenhouse.devices.sensor import SimAirSensor, SimMoistureSensor
+from greenhouse.devices.sensor import DEFAULT_AIR_SPECS, DEFAULT_SOIL_SPECS, ModbusSensor
 from greenhouse.sim.air_model import AirModel
+from greenhouse.sim.modbus_bus import SimModbusBus, air_probe_registers, soil_probe_registers
 from greenhouse.sim.soil_model import SoilModel
 from greenhouse.sync.publisher import BackgroundPublisher, TwinPublisher
 from greenhouse.sync.transport import MqttTransport, RestTransport
@@ -97,7 +98,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="SSGreenhouse edge")
     parser.add_argument("--config", default="config.json")
     parser.add_argument("--db", default="twin.db")
-    parser.add_argument("--scenario", choices=["normal", "stuck-valve"], default="normal")
+    parser.add_argument("--scenario", choices=["normal", "stuck-valve", "probe-timeout"], default="normal")
     parser.add_argument("--publish", action="store_true",
                         help="ship Twin events to the .NET server (outbox publisher)")
     parser.add_argument("--server-url", default=None,
@@ -124,7 +125,17 @@ def main() -> None:
 
     start_time = datetime.fromisoformat(sim["start_time"])
     soil = SoilModel(sim["start_moisture"], cfg["soil"]["decay_per_hour"], cfg["soil"]["fill_per_hour"])
-    sensor = SimMoistureSensor(soil)
+
+    # Simulated RS485 bus: the probes are read through the PRODUCTION
+    # ModbusSensor driver — only the wire is fake (sim/modbus_bus.py). Real
+    # hardware swaps the bus readers for MinimalModbusReader; nothing above
+    # the reader changes (DEC-005: everything on one Modbus bus).
+    rs485 = cfg.get("rs485", {})
+    soil_address = rs485.get("soil", {}).get("address", 1)
+    air_address = rs485.get("air", {}).get("address", 2)
+    bus = SimModbusBus()
+    bus.add_device(soil_address, soil_probe_registers(soil))
+    sensor = ModbusSensor(bus.reader(soil_address), DEFAULT_SOIL_SPECS)
     valve = SimValve()
     rule = rule_from_config(cfg["rule"])
     guardian = SafetyGuardian(**cfg["safety"])
@@ -146,7 +157,8 @@ def main() -> None:
         climate = cfg["climate"]
         air = AirModel(**climate["air"])
         fan = SimFan()
-        air_sensor = SimAirSensor(air)
+        bus.add_device(air_address, air_probe_registers(air))
+        air_sensor = ModbusSensor(bus.reader(air_address), DEFAULT_AIR_SPECS)
         fan_rule = FanRule(**climate["fan_rule"])
         arbiter = Arbiter()
 
@@ -176,6 +188,11 @@ def main() -> None:
     total_ticks = int(sim["run_days"] * 24 * 3600 / sim["tick_seconds"])
     fault_time = start_time + timedelta(days=3) if args.scenario == "stuck-valve" else None
     fault_injected = False
+    # probe-timeout: the soil probe goes silent for 2 h on day 2 — the driver
+    # degrades stale -> fault, the loop enters the safe state, then recovers.
+    probe_down = start_time + timedelta(days=2) if args.scenario == "probe-timeout" else None
+    probe_up = probe_down + timedelta(hours=2) if probe_down else None
+    probe_failed = probe_restored = False
 
     try:
         for _ in range(total_ticks):
@@ -183,6 +200,14 @@ def main() -> None:
                 valve.stuck = True
                 fault_injected = True
                 log.warning("FAULT INJECTED at %s: water valve stuck (no flow)", loop.sim_time.isoformat())
+            if probe_down is not None and not probe_failed and loop.sim_time >= probe_down:
+                bus.fail(soil_address)
+                probe_failed = True
+                log.warning("FAULT INJECTED at %s: soil probe silent (Modbus timeout)", loop.sim_time.isoformat())
+            if probe_up is not None and not probe_restored and loop.sim_time >= probe_up:
+                bus.restore(soil_address)
+                probe_restored = True
+                log.info("soil probe back online at %s", loop.sim_time.isoformat())
             loop.tick()
     except Exception:
         # tick() already force-closed the actuators (crash safety); make the

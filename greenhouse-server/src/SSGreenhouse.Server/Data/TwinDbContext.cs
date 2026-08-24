@@ -11,6 +11,10 @@ public class TwinDbContext(DbContextOptions<TwinDbContext> options) : DbContext(
     public DbSet<SafetyRule> SafetyRules => Set<SafetyRule>();
     public DbSet<Greenhouse> Greenhouses => Set<Greenhouse>();
     public DbSet<Cultivation> Cultivations => Set<Cultivation>();
+    public DbSet<Crop> Crops => Set<Crop>();
+    public DbSet<Harvest> Harvests => Set<Harvest>();
+    public DbSet<CultivationImage> CultivationImages => Set<CultivationImage>();
+    public DbSet<Observation> Observations => Set<Observation>();
 
     protected override void OnModelCreating(ModelBuilder model)
     {
@@ -63,5 +67,32 @@ public class TwinDbContext(DbContextOptions<TwinDbContext> options) : DbContext(
         cu.ToTable("cultivations");
         cu.HasKey(x => x.Id);
         cu.HasIndex(x => x.GreenhouseId);
+        cu.HasIndex(x => x.CropId);
+
+        // ===== Crop catalog (static reference data, seeded via migration) =====
+        var crop = model.Entity<Crop>();
+        crop.ToTable("crops");
+        crop.HasKey(x => x.Id);
+        crop.HasIndex(x => x.Category);
+        crop.HasData(CropCatalog.All);
+
+        // ===== Harvests (yield ground truth) =====
+        var harvest = model.Entity<Harvest>();
+        harvest.ToTable("harvests");
+        harvest.HasKey(x => x.Id);
+        harvest.HasIndex(x => x.CultivationId);
+
+        // ===== Cultivation images =====
+        var img = model.Entity<CultivationImage>();
+        img.ToTable("cultivation_images");
+        img.HasKey(x => x.Id);
+        img.HasIndex(x => x.CultivationId);
+
+        // ===== Observations / interventions =====
+        var obs = model.Entity<Observation>();
+        obs.ToTable("observations");
+        obs.HasKey(x => x.Id);
+        obs.HasIndex(x => x.CultivationId);
+        obs.Property(x => x.DetailsJson).HasColumnType("TEXT");
     }
 }
